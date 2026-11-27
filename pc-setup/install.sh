@@ -4,7 +4,7 @@
 # Default: Albedo Companion (~/Applications/Albedo-Companion-x86_64.AppImage, menu entry,
 # autostart at login in the tray) from the latest GitHub release, checked against SHA256SUMS.
 # It serves the API the Deck talks to, and ~/.local/bin/sunshine-match-client, the Sunshine prep
-# command that switches the stream's monitor (KDE Plasma). Running the script again updates it. No sudo.
+# command that switches the stream's monitor (KDE Plasma or GNOME). Running the script again updates it. No sudo.
 #
 # The monitor a stream uses is picked per profile on the Deck. Three routes on the PC:
 #   main monitor     needs nothing more: it only changes its resolution for the stream
@@ -14,12 +14,12 @@
 #   curl -fsSL https://raw.githubusercontent.com/Dav1d-Fn/Albedo/main/pc-setup/install.sh | bash
 #   … | bash -s -- --uninstall           remove everything again (keeps ~/.config/albedo-companion/)
 #
-# Opt-in, KDE Plasma (Wayland) with an AMD GPU: --virtual-monitor also sets up the virtual
+# Opt-in, KDE Plasma or GNOME (Wayland) with an AMD GPU: --virtual-monitor also sets up the virtual
 # streaming monitor and the automatic resolution switching for Sunshine (needs sudo):
 #   - an EDID with the stream modes, forced onto a free connector at every boot (systemd)
 #   - ~/.local/bin/sunshine-match-client (Sunshine prep command: switch / --restore)
 #   - ~/.config/sunshine-match-client.conf (which connector is the virtual monitor)
-#   - optional: Sunshine global_prep_cmd that stops xwaylandvideobridge during a stream
+#   - optional (KDE): Sunshine global_prep_cmd that stops xwaylandvideobridge during a stream
 #
 #   --dummy-plug HDMI-A-1         use the connector with a dummy plug for streaming (no sudo)
 #   --virtual-monitor             also the virtual monitor (helper files come from GitHub when piped)
@@ -115,6 +115,38 @@ warn()
 }
 
 # Runs a command, or only prints it with --dry-run
+# "gnome", "kde" or "" — the same order as the companion's display backend: mutter's display
+# service answers only while GNOME runs, kscreen-doctor may be installed on a GNOME PC too.
+detect_desktop()
+{
+    if command -v busctl > /dev/null \
+        && [ "$(busctl --user --timeout=3 call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.gnome.Mutter.DisplayConfig 2>/dev/null)" = "b true" ]
+    then
+        echo "gnome"
+    elif command -v kscreen-doctor > /dev/null
+    then
+        echo "kde"
+    fi
+}
+
+# The modes of one connector as the desktop sees them ("1280x800@90 1920x1080@60"), empty when
+# it doesn't list the connector (yet).
+connector_modes()
+{
+    local output_name="$1"
+    case "$desktop" in
+        kde)
+            kscreen-doctor -j 2>/dev/null | jq -r --arg out "$output_name" \
+                '.outputs[] | select(.name == $out) | [.modes[].name] | unique | join(" ")' || true
+            ;;
+        gnome)
+            busctl --user --json=short call org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig \
+                org.gnome.Mutter.DisplayConfig GetCurrentState 2>/dev/null | jq -r --arg out "$output_name" \
+                '.data[1][] | select(.[0][0] == $out) | [.[1][] | "\(.[1])x\(.[2])@\(.[3] | round)"] | unique | join(" ")' || true
+            ;;
+    esac
+}
+
 run()
 {
     if $dry_run
@@ -465,9 +497,10 @@ do
 done
 info "Installing sunshine-match-client to $match_client_target"
 run install -Dm 755 "$script_dir/sunshine-match-client" "$match_client_target"
-if [[ "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]]
+desktop="$(detect_desktop)"
+if [ -z "$desktop" ]
 then
-    warn "Desktop is '${XDG_CURRENT_DESKTOP:-unknown}', not KDE Plasma: switching monitors for the stream only works on KDE so far."
+    warn "Desktop is '${XDG_CURRENT_DESKTOP:-unknown}': switching monitors for the stream only works on KDE Plasma and GNOME so far."
 fi
 
 if [ -n "$dummy_connector" ]
@@ -484,8 +517,7 @@ then
     fi
     info "Dummy plug: $dummy_connector"
     set_config_value DUMMY_OUTPUT "$dummy_connector"
-    dummy_modes=$(kscreen-doctor -j 2>/dev/null | jq -r --arg out "$dummy_connector" \
-        '.outputs[] | select(.name == $out) | [.modes[].name] | unique | join(" ")' || true)
+    dummy_modes=$(connector_modes "$dummy_connector")
     if [ -n "$dummy_modes" ]
     then
         info "$dummy_connector has the modes: $dummy_modes"
@@ -497,7 +529,7 @@ if ! $virtual_monitor
 then
     info "Done. Open port 47995/tcp in the firewall so the Deck reaches it."
     info "Streams use your main monitor (or the dummy plug) as picked in the Deck profile."
-    info "Virtual monitor without a plug (KDE + AMD): run again with --virtual-monitor."
+    info "Virtual monitor without a plug (AMD): run again with --virtual-monitor."
     exit 0
 fi
 
@@ -507,14 +539,22 @@ fi
 info "Checking the system"
 problems=0
 
-if [[ "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]]
-then
-    warn "Desktop is '${XDG_CURRENT_DESKTOP:-unknown}', not KDE Plasma. Switching uses kscreen-doctor, which only works on KDE."
-    problems=$((problems + 1))
-fi
+case "$desktop" in
+    kde) desktop_tool="kscreen-doctor" ;;
+    gnome)
+        desktop_tool="busctl"
+        warn "GNOME: the virtual monitor is only tested on KDE Plasma so far, the GNOME switching only in unit tests."
+        problems=$((problems + 1))
+        ;;
+    *)
+        desktop_tool=""
+        warn "Desktop is '${XDG_CURRENT_DESKTOP:-unknown}', neither KDE Plasma nor GNOME. Switching only works on those two."
+        problems=$((problems + 1))
+        ;;
+esac
 if [ "${XDG_SESSION_TYPE:-}" != "wayland" ]
 then
-    warn "Session is '${XDG_SESSION_TYPE:-unknown}', not Wayland. Only Plasma on Wayland is tested."
+    warn "Session is '${XDG_SESSION_TYPE:-unknown}', not Wayland. Only Wayland is tested."
     problems=$((problems + 1))
 fi
 if [ ! -d /sys/module/amdgpu ]
@@ -522,7 +562,7 @@ then
     warn "The amdgpu driver is not loaded. The EDID override is tested on AMD only; Intel may work, NVIDIA most likely doesn't."
     problems=$((problems + 1))
 fi
-for required_command in kscreen-doctor jq python3 sudo
+for required_command in $desktop_tool jq python3 sudo
 do
     if ! command -v "$required_command" > /dev/null
     then
@@ -649,7 +689,8 @@ do
     fi
 done
 
-if command -v xwaylandvideobridge > /dev/null
+# Only KDE has it (and the KWin deadlock it causes).
+if [ "$desktop" = "kde" ] && command -v xwaylandvideobridge > /dev/null
 then
     echo
     echo "Optional: xwaylandvideobridge workaround."
@@ -686,10 +727,12 @@ fi
 # Check
 # ---------------------------------------------------------------------------
 echo
-info "Monitors as KDE sees them now (kscreen-doctor -o):"
-kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E "^Output:|Modes:" | sed 's/^/    /' || true
-virtual_modes=$(kscreen-doctor -j 2>/dev/null | jq -r --arg out "$connector" \
-    '.outputs[] | select(.name == $out) | [.modes[].name] | unique | join(" ")' || true)
+if [ "$desktop" = "kde" ]
+then
+    info "Monitors as KDE sees them now (kscreen-doctor -o):"
+    kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E "^Output:|Modes:" | sed 's/^/    /' || true
+fi
+virtual_modes=$(connector_modes "$connector")
 echo
 if [ -n "$virtual_modes" ]
 then
@@ -697,6 +740,6 @@ then
     echo "    Albedo Companion and sunshine-match-client use these. Games you add in Albedo switch"
     echo "    to $connector when the stream starts and restore your screens when it ends."
 else
-    warn "$connector doesn't show up in KDE yet. Log out and back in (or reboot) and run"
-    warn "kscreen-doctor -o again; it should list $connector with the modes above."
+    warn "$connector doesn't show up on the desktop yet. Log out and back in (or reboot); the"
+    warn "display area of Albedo Companion should then list $connector with the modes above."
 fi

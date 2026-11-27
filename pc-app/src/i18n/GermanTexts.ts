@@ -184,13 +184,13 @@ export const germanTexts =
     addModeLabel: "Modus hinzufügen",
     addModePlaceholder: "z. B. 2560x1600@90",
     addMode: "Hinzufügen",
-    addModeHint: "Kommt ins EDID des virtuellen Monitors. Dafür fragt KDE hier am PC nach deinem Passwort.",
+    addModeHint: "Kommt ins EDID des virtuellen Monitors. Dafür fragt der Desktop hier am PC nach deinem Passwort.",
     badMode: "Bitte als Breite x Höhe @ Hz eingeben, z. B. 2560x1600@90.",
     modeStates:
     {
       waiting: (mode: string) => `${mode}: Passwortabfrage ist am PC offen …`,
       done: (mode: string) => `${mode} ist da.`,
-      reboot: (mode: string) => `${mode} ist installiert, KWin zeigt es nach Neustart oder neuer Anmeldung.`,
+      reboot: (mode: string) => `${mode} ist installiert, der Desktop zeigt es nach Neustart oder neuer Anmeldung.`,
       cancelled: (mode: string) => `${mode}: Passwortabfrage abgebrochen.`,
       failed: (mode: string) => `${mode} ging nicht:`,
       dryRun: (mode: string) => `${mode}: Probelauf, nichts installiert.`,

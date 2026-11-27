@@ -186,13 +186,13 @@ export const englishTexts: TextTable =
     addModeLabel: "Add a mode",
     addModePlaceholder: "e.g. 2560x1600@90",
     addMode: "Add",
-    addModeHint: "Goes into the virtual monitor's EDID. KDE asks for your password on this PC for that.",
+    addModeHint: "Goes into the virtual monitor's EDID. The desktop asks for your password on this PC for that.",
     badMode: "Please type width x height @ Hz, e.g. 2560x1600@90.",
     modeStates:
     {
       waiting: (mode: string) => `${mode}: the password prompt is open on the PC …`,
       done: (mode: string) => `${mode} is there.`,
-      reboot: (mode: string) => `${mode} is installed, KWin shows it after a restart or new login.`,
+      reboot: (mode: string) => `${mode} is installed, the desktop shows it after a restart or new login.`,
       cancelled: (mode: string) => `${mode}: password prompt cancelled.`,
       failed: (mode: string) => `${mode} didn't work:`,
       dryRun: (mode: string) => `${mode}: dry run, nothing installed.`,

@@ -150,11 +150,11 @@ impl StreamDisplaySwitcher
 
         let steps = if target.is_exclusive()
         {
-            self.backend.show_only_steps(output, mode, &outputs)
+            self.backend.show_only_steps(&layout, output, mode, &outputs)
         }
         else
         {
-            self.backend.set_mode_steps(output, mode)
+            self.backend.set_mode_steps(&layout, output, mode)
         };
         self.run_extras(&self.backend.before_switch_commands());
         if let Err(message) = self.run_steps(&steps)

@@ -20,11 +20,11 @@ mouse and keyboard, so you can do at the desk what the launcher on the Deck does
 - **Display:** the three routes a stream can take on this PC (virtual connector, dummy plug,
   main monitor): set up or not, connector, connected, and what *Automatic* picks. Pick the dummy
   plug's connector and the main monitor (saved in `~/.config/sunshine-match-client.conf`, the
-  other lines stay). Modes of each route; the virtual connector can get new ones (KDE password
+  other lines stay). Modes of each route; the virtual connector can get new ones (the desktop's password
   prompt), a dummy plug or real monitor only has what its own EDID reports. *Test* switches a
   route once with the stream's code (steps, rollback), comes back after 10 s and shows the
   result; a warning comes first, since the other monitors go dark meanwhile. Setting the virtual
-  connector up or removing it shows the installer command to copy (root, connector choice, KWin
+  connector up or removing it shows the installer command to copy (root, connector choice, the desktop
   sees the connector come and go: better in a terminal than behind a click).
 - **Status & login:** companion running, Sunshine reachable, the stream screen *Automatic* uses;
   Sunshine login; language (system, German, English) and SteamGridDB key (with a link to the

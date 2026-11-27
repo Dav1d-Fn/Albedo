@@ -32,21 +32,11 @@ impl KdeDisplayBackend
         let mut command = Command::new("timeout");
         command.arg(timeout_seconds).args(arguments);
         HostEnvironment::apply_to(&mut command);
-        let runtime_directory = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/run/user/{}", Self::user_id()));
         command
-            .env("XDG_RUNTIME_DIR", runtime_directory)
+            .env("XDG_RUNTIME_DIR", <dyn DisplayBackend>::runtime_directory())
             .env("WAYLAND_DISPLAY", std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-1".into()))
             .env("QT_QPA_PLATFORM", "wayland");
         command
-    }
-
-    fn user_id() -> String
-    {
-        Command::new("id")
-            .arg("-u")
-            .output()
-            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
-            .unwrap_or_else(|_| "1000".into())
     }
 
     fn with_program(arguments: Vec<String>) -> Vec<String>
@@ -180,7 +170,7 @@ impl DisplayBackend for KdeDisplayBackend
 
     /// 1. the stream output on, right of the others (nothing overlaps, nothing goes dark yet),
     /// 2. the others off, the stream output to 0,0, 3. it becomes primary.
-    fn show_only_steps(&self, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput]) -> Vec<DisplayStep>
+    fn show_only_steps(&self, _layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput]) -> Vec<DisplayStep>
     {
         let name = &output.name;
         let others: Vec<&DisplayOutput> = outputs.iter().filter(|other| other.enabled && other.name != *name).collect();
@@ -198,7 +188,7 @@ impl DisplayBackend for KdeDisplayBackend
         steps
     }
 
-    fn set_mode_steps(&self, output: &DisplayOutput, mode: &DisplayMode) -> Vec<DisplayStep>
+    fn set_mode_steps(&self, _layout: &Value, output: &DisplayOutput, mode: &DisplayMode) -> Vec<DisplayStep>
     {
         vec![Self::step(vec![format!("output.{}.mode.{}", output.name, mode.id)], vec![(output.name.clone(), true, Some(mode.id.clone()))])]
     }
@@ -336,7 +326,7 @@ mod tests
     fn turns_the_stream_output_on_before_the_others_off()
     {
         let outputs = KdeDisplayBackend.outputs(&layout());
-        let steps = KdeDisplayBackend.show_only_steps(&outputs[1], &outputs[1].modes[0], &outputs);
+        let steps = KdeDisplayBackend.show_only_steps(&layout(), &outputs[1], &outputs[1].modes[0], &outputs);
         assert_eq!(texts(&steps), vec![
             // DP-2 ends at 1200 + 3440: the stream output starts right of it.
             "kscreen-doctor output.DP-3.enable output.DP-3.mode.12 output.DP-3.position.4640,0",
@@ -346,7 +336,7 @@ mod tests
         assert_eq!(steps[0].expected, vec![("DP-3".to_string(), true, Some("12".to_string()))]);
         assert_eq!(steps[1].expected, vec![("HDMI-A-1".to_string(), false, None), ("DP-2".to_string(), false, None)]);
 
-        let mode_only = KdeDisplayBackend.set_mode_steps(&outputs[2], &outputs[2].modes[0]);
+        let mode_only = KdeDisplayBackend.set_mode_steps(&layout(), &outputs[2], &outputs[2].modes[0]);
         assert_eq!(texts(&mode_only), vec!["kscreen-doctor output.DP-2.mode.17"]);
     }
 

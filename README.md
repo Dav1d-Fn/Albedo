@@ -8,7 +8,7 @@
 > **Not every feature works on every PC yet.** The PC side is built for and tested on
 > **KDE Plasma (Wayland)**, mostly with an AMD GPU. Albedo on the Deck and plain Sunshine streaming
 > work with any PC that runs Sunshine, but switching the PC's screen to the Deck's resolution
-> relies on KDE tools. The plug-free virtual monitor needs a kernel feature only known to work with
+> needs KDE Plasma or GNOME (GNOME support is new and not yet tested on a real GNOME PC). The plug-free virtual monitor needs a kernel feature only known to work with
 > AMD's driver; NVIDIA users take a cheap HDMI/DP dummy plug or the main monitor instead.
 > See [Requirements](#requirements-) for what needs what.
 
@@ -253,19 +253,28 @@ Releases are signed, and both apps only install releases signed with the project
 |---|---|---|
 | List and start games | [Sunshine](https://github.com/LizardByte/Sunshine) | Any OS Sunshine runs on |
 | Albedo Companion: add games, artwork, QR upload | Linux, `curl`, `magick` (ImageMagick), `gio`, `sqlite3` (Lutris only); a tray (StatusNotifier) to open the window | Any Linux desktop; the program list reads `.desktop` files. Without a desktop: `--headless` |
-| Screen follows the Deck's resolution | `kscreen-doctor`, `sunshine-match-client` (from [`pc-setup/`](pc-setup/)) | **KDE Plasma only** |
+| Screen follows the Deck's resolution | `sunshine-match-client` (from [`pc-setup/`](pc-setup/)); KDE: `kscreen-doctor`, GNOME: `busctl` (systemd) | **KDE Plasma**, **GNOME** (untested, see below) |
 | … on the main monitor | nothing more | Any GPU |
 | … on a dummy plug | an HDMI/DP dummy plug (headless display emulator) in a free port | Any GPU, **recommended for NVIDIA** |
 | … on a virtual connector without a plug | DRM debugfs `edid_override` / `force` on a free connector | **Tested on AMD only** |
 
 What exactly depends on what:
 
-- **KDE Plasma.** The companion reads the outputs and modes with `kscreen-doctor -j`, and the
-  games it adds run `sunshine-match-client` before the stream (Albedo Companion saves your screen
-  layout, then switches with `kscreen-doctor`) and `sunshine-match-client --restore` after it (puts
-  the saved layout back). On GNOME, Sway, Hyprland or X11 nothing switches; the stream still starts,
-  but at whatever resolution the PC screen has. The switching lives in one place
-  ([`companion/src/display_backend.rs`](companion/src/display_backend.rs)), so other desktops can be added.
+- **Desktop.** The games Albedo Companion adds run `sunshine-match-client` before the stream
+  (Albedo Companion saves your screen layout, then switches) and `sunshine-match-client --restore`
+  after it (puts the saved layout back).
+  - **KDE Plasma:** outputs and modes come from `kscreen-doctor -j`, switching uses `kscreen-doctor`.
+    Tested daily.
+  - **GNOME (Wayland):** the same through mutter's D-Bus interface
+    `org.gnome.Mutter.DisplayConfig` (`busctl`, part of systemd; any GNOME version, `gdctl` not
+    needed). The switch is "temporary", so GNOME doesn't store it and a reboot brings your own
+    layout back. **Not tested on a GNOME PC yet**: only the steps it builds are checked by unit
+    tests and the `busctl` calls by a dry run. Mixed scales and rotated monitors are handled,
+    layouts with monitors stacked above each other may be refused by GNOME (the switch then
+    rolls back). If you try it, please [report back](https://github.com/Dav1d-Fn/Albedo/issues).
+  - On Sway, Hyprland or X11 nothing switches; the stream still starts, but at whatever
+    resolution the PC screen has. The switching lives in one place
+    ([`companion/src/display_backend.rs`](companion/src/display_backend.rs)), so other desktops can be added.
 - **Main monitor.** Needs no extra hardware: the primary monitor (or `MAIN_OUTPUT=` in
   `~/.config/sunshine-match-client.conf`) switches to the exact mode, else one with the same
   aspect ratio, and back afterwards. If it has neither (an ultrawide for the Deck's 16:10), it
@@ -291,8 +300,12 @@ and work on any setup.
 Tested on: Steam Deck with SteamOS 3, Fedora with KDE Plasma 6 (Wayland) and an AMD GPU.
 If you get it running on something else, please [tell us](https://github.com/Dav1d-Fn/Albedo/issues).
 
-**Other distros (Arch, Bazzite, …).** The installer uses no package manager and doesn't touch the
-bootloader, so the same command should work on any distro with systemd and KDE Plasma (Wayland).
+**Other distros and desktops (Arch, Bazzite, Ubuntu, …).** The installer uses no package manager
+and doesn't touch the bootloader, so the same command should work on any distro with systemd and
+KDE Plasma or GNOME (Wayland). It finds the desktop itself (GNOME when mutter's display service
+answers, else KDE when `kscreen-doctor` is there) and only asks for that desktop's tool.
+On GNOME, everything except the screen switching (library, artwork, QR upload, tray) is the same
+as on KDE; the tray icon needs the AppIndicator extension there, which Ubuntu has built in.
 Install `jq`, `python3` and `sudo` first if they are missing (Arch: `sudo pacman -S jq`). With
 **Secure Boot** on, many kernels (Fedora, Ubuntu) lock down `/sys/kernel/debug`, which the
 virtual connector needs; the dummy plug and the main monitor are not affected.
@@ -359,7 +372,7 @@ curl -s localhost:47995/api/health
 More details: the window in [`pc-app/`](pc-app/README.md), the API in
 [`companion/API.md`](companion/API.md).
 
-### 3. Resolution switching (KDE)
+### 3. Resolution switching (KDE Plasma, GNOME)
 
 Step 2 already installed `sunshine-match-client`, so profiles set to *Main monitor* work right
 away. For a separate streaming monitor (your real monitors turn off for the stream and come back
@@ -372,8 +385,8 @@ and **test** each route: it switches once like a stream would (1280×800@60 or a
 comes back after 10 seconds by itself and shows the result. Don't test during a stream.
 
 **Dummy plug (any GPU, recommended for NVIDIA).** Plug it in and pick it under *Display* in
-Albedo Companion, or find its connector with `kscreen-doctor -o` (the new output, e.g.
-`HDMI-A-1`) and run:
+Albedo Companion, or find its connector (the new output, e.g. `HDMI-A-1`; KDE: `kscreen-doctor -o`,
+GNOME: *Settings → Displays* or `ls /sys/class/drm/`) and run:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Dav1d-Fn/Albedo/main/pc-setup/install.sh | bash -s -- --dummy-plug HDMI-A-1
@@ -397,27 +410,28 @@ curl -fsSL https://raw.githubusercontent.com/Dav1d-Fn/Albedo/main/pc-setup/insta
 This is the same installer as in step 2 (in a checkout: `pc-setup/install.sh --virtual-monitor`).
 It installs or updates Albedo Companion first, fetches its helper files from GitHub, then
 
-1. checks for KDE Plasma on Wayland, the `amdgpu` driver, `kscreen-doctor`, `jq` and `python3`,
+1. checks for KDE Plasma or GNOME on Wayland, the `amdgpu` driver, the desktop's tool (`kscreen-doctor`
+   or `busctl`), `jq` and `python3`; GNOME gets a warning that this route is untested there,
 2. lists the free connectors (no monitor plugged in) and lets you pick one; don't plug a real
    monitor into it later,
 3. builds an EDID with the stream modes and installs a boot service that forces it onto that
    connector (`virtual-display-edid.service`; asks for your sudo password),
 4. installs `sunshine-match-client` to `~/.local/bin` and writes the connector name to
    `~/.config/sunshine-match-client.conf`,
-5. optionally stops `xwaylandvideobridge` for the length of a stream (Sunshine `global_prep_cmd`).
+5. KDE only: optionally stops `xwaylandvideobridge` for the length of a stream (Sunshine `global_prep_cmd`).
    On the first connect after booting, KWin and Xwayland can deadlock while the monitors switch;
    this avoids it. You only lose screen sharing from X11 apps during the stream,
-6. shows with `kscreen-doctor` whether the new monitor has the modes. If it doesn't show up yet,
+6. shows whether the desktop lists the new monitor with the modes. If it doesn't show up yet,
    log out and back in once.
 
 The EDID has 1280×720 (40/60), 1280×800 (60/90), 1920×1080, 2560×1440 (60/100/120) and
 3840×2160 (60/100). Add your own with `--mode`, e.g. `… | bash -s -- --mode 3440x1440@100`; the
 profile editor in Albedo marks values the PC doesn't have. Modes can also be added later under
-*Display* in Albedo Companion or from the Deck's profile editor (KDE asks for your password on the
-PC). Run the installer again to change the connector.
+*Display* in Albedo Companion or from the Deck's profile editor (the desktop asks for your
+password on the PC). Run the installer again to change the connector.
 
 Setting the virtual connector up and removing it stay in the terminal: they need root, pick a
-connector and change files in `/etc`, and the connector appears or disappears for KWin while it
+connector and change files in `/etc`, and the connector appears or disappears for the desktop while it
 runs, so it is better watched than started by a click. Albedo Companion shows the command to copy.
 Removing only the virtual connector (the dummy plug and Albedo Companion stay):
 

@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayMode
 {
-    /// The backend's own id of the mode (kscreen-doctor: "12"), needed to switch to it.
+    /// The backend's own id of the mode (kscreen-doctor: "12", GNOME: "1280x800@90.000"), needed to switch to it.
     pub id: String,
     pub width: u32,
     pub height: u32,

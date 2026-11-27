@@ -131,14 +131,17 @@ the launcher then falls back to `moonlight list`.
 ### `GET /api/display-modes`
 
 The routes this PC can show a stream on, with the modes of their outputs (from the display backend,
-KDE: `kscreen-doctor -j`, 20 s time limit because KWin sometimes hangs). When a client connects,
+KDE: `kscreen-doctor -j`, 20 s time limit because KWin sometimes hangs; GNOME: mutter's
+`org.gnome.Mutter.DisplayConfig.GetCurrentState` through `busctl`). When a client connects,
 `sunshine-match-client` switches the profile's route to the closest mode
 (`companion/src/display_mode_chooser.rs`: exact size, else same aspect ratio, else the largest
 that fits; then the closest refresh rate; the main monitor only switches to an exact or
 same-aspect mode and otherwise keeps its own), so the launcher shows what the PC will really use.
-Switching runs in steps (stream output on, wait until KWin reports it, then the others off;
+Switching runs in steps (stream output on, wait until the desktop reports it, then the others off;
 restore the other way round) with 10–15 s limits and a rollback to the saved layout when a step
-fails. `xwaylandvideobridge` is paused around the switch.
+fails. On KDE `xwaylandvideobridge` is paused around the switch. GNOME (`"backend": "gnome"`) sets
+the whole layout per step with `ApplyMonitorsConfig` (method temporary), so each step is a full
+configuration: current layout plus the stream output docked on the right, then the stream output alone.
 
 ```json
 {
@@ -214,7 +217,7 @@ isn't set up for, `defaultTarget` applies, so Sunshine apps and other clients wo
 
 Body `{ "width": 2560, "height": 1600, "refreshRate": 90 }`: adds the mode to the virtual
 monitor's EDID (only that route has `canAddModes`; a dummy plug's EDID is the plug's own). The companion builds a new EDID with `pc-setup/make-virtual-edid.py` (built in),
-keeping every mode of `/etc/virtual-display-edid.bin`, and installs it with `pkexec` (the KDE
+keeping every mode of `/etc/virtual-display-edid.bin`, and installs it with `pkexec` (the desktop's
 password prompt opens **on the PC**; the password never reaches the companion), then restarts
 `virtual-display-edid.service`. Answers `202` with the status right away (see below).
 `400` when the mode can't go into an EDID (size 640–8192, 24–360 Hz, at most 5 modes above
@@ -230,8 +233,8 @@ Outcome of the last `POST /api/display-modes`:
 { "state": "waiting", "mode": "2560x1600@90" }
 ```
 
-`state`: `idle` (nothing asked yet), `waiting` (prompt open on the PC), `done` (KWin shows the
-mode), `reboot` (installed, KWin shows it after a restart or new login), `cancelled` (prompt
+`state`: `idle` (nothing asked yet), `waiting` (prompt open on the PC), `done` (the desktop shows the
+mode), `reboot` (installed, the desktop shows it after a restart or new login), `cancelled` (prompt
 closed), `failed` (`message` says why), `dryRun`.
 
 ### `GET /api/cover/<id>`
