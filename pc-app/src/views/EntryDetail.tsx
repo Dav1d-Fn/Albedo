@@ -18,6 +18,10 @@ export function EntryDetail({ app, state, entry }: { app: PcApp; state: PcAppSta
 
   return (
     <aside className="detail" aria-label={entry.name}>
+      {(entry.hasHero || entry.hasCover) && (
+        <div key={entry.id} className="dglow" aria-hidden="true"
+          style={{ backgroundImage: `url("${app.pictureUrl(entry.hasHero ? "hero" : "cover", entry.id)}")` }} />
+      )}
       <div className="dhero" style={{ background: PlaceholderTint.backgroundFor(entry.name + "hero") }}>
         {entry.hasHero && <img src={app.pictureUrl("hero", entry.id)} alt="" />}
       </div>

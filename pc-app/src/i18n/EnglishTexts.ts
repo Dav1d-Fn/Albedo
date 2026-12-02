@@ -5,6 +5,14 @@ export const englishTexts: TextTable =
 {
   appSubtitle: "Companion",
 
+  windowButtons:
+  {
+    minimize: "Minimize",
+    maximize: "Maximize",
+    restore: "Restore",
+    close: "Close (keeps running in the tray)",
+  },
+
   nav:
   {
     library: "Library",
