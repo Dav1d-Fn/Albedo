@@ -74,7 +74,7 @@ export interface DisplayModes
   defaultTarget: DisplayRouteTarget | "none";
   routes: DisplayRoute[];
   /** The connectors in ~/.config/sunshine-match-client.conf, null = not set. */
-  setup: { virtual: string | null; dummy: string | null; main: string | null };
+  setup: { virtual: string | null; dummy: string | null; main: string | null; keepMain?: boolean };
   outputs: DisplayOutputInfo[];
   /** The default route's output and modes, "" / [] without one. */
   output: string;

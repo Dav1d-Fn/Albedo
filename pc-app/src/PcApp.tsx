@@ -319,6 +319,16 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
     });
   }
 
+  public async setKeepMainMonitor(keepMain: boolean): Promise<void>
+  {
+    await this.runBusy(async () =>
+    {
+      const displayModes = await Companion.setKeepMainMonitor(keepMain);
+      this.setState({ displayModes, displayProblem: null });
+      this.showToast(UiText.current.display.keepMainSaved(keepMain));
+    });
+  }
+
   public chooseTestMode(target: DisplayRouteTarget, modeText: string): void
   {
     this.setState({ displayTestModes: { ...this.state.displayTestModes, [target]: modeText } });

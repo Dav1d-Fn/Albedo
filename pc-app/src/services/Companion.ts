@@ -81,6 +81,12 @@ export class Companion
     return Companion.request("PUT", "api/display-setup", { [field]: outputName });
   }
 
+  /** Whether the main monitor stays on (dark) during streams on the virtual monitor or dummy plug. */
+  public static setKeepMainMonitor(keepMain: boolean): Promise<DisplayModes>
+  {
+    return Companion.request("PUT", "api/display-setup", { keepMain });
+  }
+
   /** Puts the mode into the virtual monitor's EDID; the KDE password prompt opens on this PC. */
   public static addVirtualMode(width: number, height: number, refreshRate: number): Promise<ModeRequestStatus>
   {

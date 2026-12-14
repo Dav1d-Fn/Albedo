@@ -129,6 +129,15 @@ export function DisplayScreen({ app, state }: { app: PcApp; state: PcAppState })
                 {mainChoices.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             </div>
+            <div className="field">
+              <label className="flabel" htmlFor="keepmain">{texts.keepMainLabel}</label>
+              <select id="keepmain" value={setup.keepMain === false ? "off" : "on"} disabled={state.busy}
+                onChange={(event) => void app.setKeepMainMonitor(event.target.value === "on")}>
+                <option value="on">{texts.keepMainOn}</option>
+                <option value="off">{texts.keepMainOff}</option>
+              </select>
+              <p className="help">{texts.keepMainHint}</p>
+            </div>
           </DisplayRouteCard>
         </div>
       )}
