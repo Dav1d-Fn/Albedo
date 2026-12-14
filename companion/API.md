@@ -180,8 +180,11 @@ saved as `DUMMY_OUTPUT` / `MAIN_OUTPUT` in `~/.config/sunshine-match-client.conf
 line stays. `null` removes the key (no dummy plug / the primary monitor), a field left out stays
 as it is. Only connectors the desktop reports are taken, and not the virtual connector's (`400`).
 The virtual connector itself needs root and is set up with `pc-setup/install.sh --virtual-monitor`
-(removed with `--remove-virtual-monitor`). Answers like `GET /api/display-modes`. `502` when there
-is no display backend.
+(removed with `--remove-virtual-monitor`). `"keepMain": false` writes `KEEP_MAIN_MONITOR=no`:
+the main monitor then goes off during streams on the virtual monitor or dummy plug. By default
+(`true`, key absent) it stays on right of the stream output and goes into DDC standby (`ddcutil`),
+because with only a sinkless output on, KWin slowed games down to a third. Answers like
+`GET /api/display-modes`. `502` when there is no display backend.
 
 ### `POST /api/display-test`
 

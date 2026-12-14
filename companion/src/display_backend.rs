@@ -25,11 +25,12 @@ pub trait DisplayBackend
 
     fn outputs(&self, layout: &Value) -> Vec<DisplayOutput>;
 
-    /// Steps that turn `output` on in `mode` as the only (and primary) monitor and every other
-    /// output off. The first step only turns the stream output on, the others go off after it.
+    /// Steps that turn `output` on in `mode` as the primary monitor and every other output off,
+    /// except `kept`, which stays on right of it (the game and cursor stay on the stream output).
+    /// The first step only turns the stream output on, the others go off after it.
     /// `layout` is what `outputs` was read from (a backend that always sets the whole
     /// configuration, like GNOME's, needs the positions and scales in it).
-    fn show_only_steps(&self, layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput]) -> Vec<DisplayStep>;
+    fn show_only_steps(&self, layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput], kept: Option<&DisplayOutput>) -> Vec<DisplayStep>;
 
     /// Only changes the mode of `output`, everything else stays.
     fn set_mode_steps(&self, layout: &Value, output: &DisplayOutput, mode: &DisplayMode) -> Vec<DisplayStep>;

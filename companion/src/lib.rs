@@ -26,6 +26,7 @@ mod kde_display_backend;
 mod library_entry;
 mod library_entry_response;
 mod library_scanner;
+mod monitor_power;
 // Shared with the Deck launcher: takes over the folders from before the rename to Albedo.
 #[path = "../../src-tauri/src/legacy_directory_mover.rs"]
 mod legacy_directory_mover;

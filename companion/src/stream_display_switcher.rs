@@ -11,6 +11,7 @@ use crate::display_setup::DisplaySetup;
 use crate::display_step::DisplayStep;
 use crate::display_target::DisplayTarget;
 use crate::host_environment::HostEnvironment;
+use crate::monitor_power::MonitorPower;
 use crate::stream_display_request::StreamDisplayRequest;
 
 /// Sunshine's prep command for the stream's monitor (`albedo-companion display`, called by
@@ -129,10 +130,14 @@ impl StreamDisplaySwitcher
         }
         Self::log(&format!("{}: chosen mode {} (id {})", output_name, mode.text(), mode.id));
 
+        let kept = setup.kept_monitor(target, &output_name, &outputs);
+
         // A layout that already is the streaming layout means a stream ended without its undo:
-        // the saved file still holds the real layout then.
+        // the saved file still holds the real layout then. (A kept monitor isn't found then, the
+        // stream output is primary: it may be the one more output that is on.)
         let enabled_count = outputs.iter().filter(|output| output.enabled).count();
-        let already_switched = output.enabled && output.current_mode_id == mode.id && (!target.is_exclusive() || enabled_count == 1);
+        let streaming_count = if setup.keep_main_monitor { 2 } else { 1 };
+        let already_switched = output.enabled && output.current_mode_id == mode.id && (!target.is_exclusive() || enabled_count <= streaming_count);
         let saved_layout_file = Self::state_file(Self::SAVED_LAYOUT_FILE);
         if already_switched && saved_layout_file.exists()
         {
@@ -150,7 +155,7 @@ impl StreamDisplaySwitcher
 
         let steps = if target.is_exclusive()
         {
-            self.backend.show_only_steps(&layout, output, mode, &outputs)
+            self.backend.show_only_steps(&layout, output, mode, &outputs, kept)
         }
         else
         {
@@ -162,6 +167,10 @@ impl StreamDisplaySwitcher
             Self::log(&format!("{}, rolling back", message));
             self.roll_back(&layout);
             return Err("switch failed, layout rolled back".into());
+        }
+        if let Some(kept) = kept
+        {
+            self.set_monitor_power(&kept.name, true);
         }
         Self::log("done");
         Ok(Some(format!("{} {}", output_name, mode.text())))
@@ -208,6 +217,15 @@ impl StreamDisplaySwitcher
         let saved_layout: Value = serde_json::from_str(&saved_text).map_err(|error| format!("restore: saved layout unreadable: {}", error))?;
         let live_layout = self.backend.read_layout().map_err(|message| format!("restore: {}, nothing changed", message))?;
         let steps = self.backend.restore_steps(&saved_layout, &live_layout).map_err(|message| format!("restore: {}", message))?;
+        // A monitor on in both layouts was kept on during the stream, in standby: awake first.
+        let live_outputs = self.backend.outputs(&live_layout);
+        for saved_output in self.backend.outputs(&saved_layout).iter().filter(|output| output.enabled)
+        {
+            if live_outputs.iter().any(|live_output| live_output.name == saved_output.name && live_output.enabled && live_output.connected)
+            {
+                self.set_monitor_power(&saved_output.name, false);
+            }
+        }
         let result = self.run_steps(&steps);
         self.run_extras(&self.backend.after_restore_commands());
         result.map_err(|message| format!("restore: {}", message))?;
@@ -262,6 +280,24 @@ impl StreamDisplaySwitcher
                 return Err(format!("{} didn't take effect within {} s", step.text(), Self::STEP_WAIT.as_secs()));
             }
             std::thread::sleep(Self::POLL_INTERVAL);
+        }
+    }
+
+    /// DDC standby (or awake again) for a monitor kept on during the stream; a failure is only
+    /// logged, the monitor then stays lit.
+    fn set_monitor_power(&self, connector: &str, standby: bool)
+    {
+        let action = if standby { "standby" } else { "wake" };
+        if self.dry_run
+        {
+            println!("ddcutil: {} {}", action, connector);
+            return;
+        }
+        Self::log(&format!("ddcutil: {} {}", action, connector));
+        let result = if standby { MonitorPower::standby(connector) } else { MonitorPower::wake(connector) };
+        if let Err(message) = result
+        {
+            Self::log(&format!("{} {}: {}", action, connector, message));
         }
     }
 

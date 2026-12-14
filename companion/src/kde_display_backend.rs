@@ -169,11 +169,13 @@ impl DisplayBackend for KdeDisplayBackend
     }
 
     /// 1. the stream output on, right of the others (nothing overlaps, nothing goes dark yet),
-    /// 2. the others off, the stream output to 0,0, 3. it becomes primary.
-    fn show_only_steps(&self, _layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput]) -> Vec<DisplayStep>
+    /// 2. the others off (except `kept`, which moves right of it), the stream output to 0,0,
+    /// 3. it becomes primary.
+    fn show_only_steps(&self, layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput], kept: Option<&DisplayOutput>) -> Vec<DisplayStep>
     {
         let name = &output.name;
-        let others: Vec<&DisplayOutput> = outputs.iter().filter(|other| other.enabled && other.name != *name).collect();
+        let kept_name = kept.map(|kept| kept.name.as_str());
+        let others: Vec<&DisplayOutput> = outputs.iter().filter(|other| other.enabled && other.name != *name && Some(other.name.as_str()) != kept_name).collect();
         let mut steps = Vec::new();
         let free_x = outputs.iter().filter(|other| other.enabled).map(|other| other.right_edge).max().unwrap_or(0);
         steps.push(Self::step(
@@ -182,7 +184,21 @@ impl DisplayBackend for KdeDisplayBackend
         ));
         let mut off_arguments: Vec<String> = others.iter().map(|other| format!("output.{}.disable", other.name)).collect();
         off_arguments.push(format!("output.{}.position.0,0", name));
-        let off_expected = others.iter().map(|other| (other.name.clone(), false, None)).collect();
+        let mut off_expected: Vec<(String, bool, Option<String>)> = others.iter().map(|other| (other.name.clone(), false, None)).collect();
+        if let Some(kept_name) = kept_name
+        {
+            // Positions are in logical pixels: the stream output's width divided by its scale.
+            let stream_scale = layout["outputs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|output_value| output_value["name"] == name.as_str())
+                .and_then(|output_value| output_value["scale"].as_f64())
+                .unwrap_or(1.0);
+            let stream_width = (mode.width as f64 / stream_scale).round() as i64;
+            off_arguments.push(format!("output.{}.position.{},0", kept_name, stream_width));
+            off_expected.push((kept_name.to_string(), true, None));
+        }
         steps.push(Self::step(off_arguments, off_expected));
         steps.push(Self::step(vec![format!("output.{}.priority.1", name)], Vec::new()));
         steps
@@ -326,7 +342,7 @@ mod tests
     fn turns_the_stream_output_on_before_the_others_off()
     {
         let outputs = KdeDisplayBackend.outputs(&layout());
-        let steps = KdeDisplayBackend.show_only_steps(&layout(), &outputs[1], &outputs[1].modes[0], &outputs);
+        let steps = KdeDisplayBackend.show_only_steps(&layout(), &outputs[1], &outputs[1].modes[0], &outputs, None);
         assert_eq!(texts(&steps), vec![
             // DP-2 ends at 1200 + 3440: the stream output starts right of it.
             "kscreen-doctor output.DP-3.enable output.DP-3.mode.12 output.DP-3.position.4640,0",
@@ -335,6 +351,11 @@ mod tests
         ]);
         assert_eq!(steps[0].expected, vec![("DP-3".to_string(), true, Some("12".to_string()))]);
         assert_eq!(steps[1].expected, vec![("HDMI-A-1".to_string(), false, None), ("DP-2".to_string(), false, None)]);
+
+        // DP-2 kept on: right of the stream output instead of off.
+        let kept_steps = KdeDisplayBackend.show_only_steps(&layout(), &outputs[1], &outputs[1].modes[0], &outputs, Some(&outputs[2]));
+        assert_eq!(kept_steps[1].text(), "kscreen-doctor output.HDMI-A-1.disable output.DP-3.position.0,0 output.DP-2.position.1280,0");
+        assert_eq!(kept_steps[1].expected, vec![("HDMI-A-1".to_string(), false, None), ("DP-2".to_string(), true, None)]);
 
         let mode_only = KdeDisplayBackend.set_mode_steps(&layout(), &outputs[2], &outputs[2].modes[0]);
         assert_eq!(texts(&mode_only), vec!["kscreen-doctor output.DP-2.mode.17"]);

@@ -257,8 +257,9 @@ impl ApiServer
         Ok(Self::json(200, description))
     }
 
-    /// Body { "dummy"?: "HDMI-A-1" | null, "main"?: "DP-2" | null }: the dummy plug's connector and
-    /// the main monitor (null = none / the desktop's primary one), saved in
+    /// Body { "dummy"?: "HDMI-A-1" | null, "main"?: "DP-2" | null, "keepMain"?: bool }: the dummy
+    /// plug's connector, the main monitor (null = none / the desktop's primary one) and whether it
+    /// stays on (dark) during streams on the virtual monitor or dummy plug, saved in
     /// ~/.config/sunshine-match-client.conf. Fields left out stay. Answers like GET /api/display-modes.
     fn set_display_setup(body: &Value) -> Result<ApiAnswer, (u16, String)>
     {
@@ -289,6 +290,11 @@ impl ApiServer
                 return Err((400, RequestLanguage::pick("Das ist der Anschluss des virtuellen Monitors", "That is the virtual monitor's connector")));
             }
             changes.push((key, Some(output_name.to_string())));
+        }
+        if let Some(keep_main) = body.get("keepMain").and_then(Value::as_bool)
+        {
+            // Absent = on, the default; only "no" is written.
+            changes.push(("KEEP_MAIN_MONITOR", if keep_main { None } else { Some("no".to_string()) }));
         }
         for (key, value) in changes
         {

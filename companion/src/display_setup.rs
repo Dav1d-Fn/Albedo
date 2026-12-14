@@ -9,12 +9,24 @@ use crate::display_target::DisplayTarget;
 ///   VIRTUAL_OUTPUT=DP-3      connector with the forced EDID (--virtual-monitor)
 ///   DUMMY_OUTPUT=HDMI-A-1    connector with a dummy plug (--dummy-plug)
 ///   MAIN_OUTPUT=DP-2         optional: the main monitor, else the desktop's primary one
-#[derive(Debug, Default, PartialEq)]
+///   KEEP_MAIN_MONITOR=no     optional: turn the main monitor off during a stream (default: it
+///                            stays on, dark in DDC standby; with only the virtual monitor or the
+///                            dummy plug on, KWin slowed games down to a third, see MonitorPower)
+#[derive(Debug, PartialEq)]
 pub struct DisplaySetup
 {
     pub virtual_output: Option<String>,
     pub dummy_output: Option<String>,
     pub main_output: Option<String>,
+    pub keep_main_monitor: bool,
+}
+
+impl Default for DisplaySetup
+{
+    fn default() -> DisplaySetup
+    {
+        DisplaySetup { virtual_output: None, dummy_output: None, main_output: None, keep_main_monitor: true }
+    }
 }
 
 impl DisplaySetup
@@ -70,7 +82,24 @@ impl DisplaySetup
                 .map(|value| value.trim().trim_matches('"').to_string())
                 .find(|value| !value.is_empty())
         };
-        DisplaySetup { virtual_output: value_of("VIRTUAL_OUTPUT"), dummy_output: value_of("DUMMY_OUTPUT"), main_output: value_of("MAIN_OUTPUT") }
+        DisplaySetup {
+            virtual_output: value_of("VIRTUAL_OUTPUT"),
+            dummy_output: value_of("DUMMY_OUTPUT"),
+            main_output: value_of("MAIN_OUTPUT"),
+            keep_main_monitor: value_of("KEEP_MAIN_MONITOR").as_deref() != Some("no"),
+        }
+    }
+
+    /// The real monitor that stays on (dark) next to an exclusive stream output: the main
+    /// monitor when it is on now and isn't the stream output itself, else none.
+    pub fn kept_monitor<'a>(&self, target: DisplayTarget, stream_output_name: &str, outputs: &'a [DisplayOutput]) -> Option<&'a DisplayOutput>
+    {
+        if !self.keep_main_monitor || !target.is_exclusive()
+        {
+            return None;
+        }
+        let main_name = self.output_name(DisplayTarget::MainMonitor, outputs)?;
+        outputs.iter().find(|output| output.name == main_name && output.name != stream_output_name && output.enabled && output.connected)
     }
 
     /// What "auto" means here, the behaviour of profiles that never picked a target.
@@ -156,7 +185,7 @@ impl DisplaySetup
             "backend": backend_name,
             "defaultTarget": default_target.name(),
             "routes": routes,
-            "setup": { "virtual": self.virtual_output, "dummy": self.dummy_output, "main": self.main_output },
+            "setup": { "virtual": self.virtual_output, "dummy": self.dummy_output, "main": self.main_output, "keepMain": self.keep_main_monitor },
             "outputs": all_outputs,
             "output": default_route.map(|route| route["output"].clone()).unwrap_or(json!("")),
             "modes": default_route.map(|route| route["modes"].clone()).unwrap_or(json!([]))
@@ -183,6 +212,21 @@ mod tests
         assert_eq!(setup.virtual_output.as_deref(), Some("DP-3"));
         assert_eq!(setup.dummy_output.as_deref(), Some("HDMI-A-2"));
         assert_eq!(setup.main_output, None);
+        assert!(setup.keep_main_monitor);
+        assert!(!DisplaySetup::from_text("KEEP_MAIN_MONITOR=no\n").keep_main_monitor);
+    }
+
+    #[test]
+    fn keeps_the_main_monitor_only_next_to_an_exclusive_route()
+    {
+        let outputs = [output("DP-3", false), output("DP-2", true)];
+        let setup = DisplaySetup { virtual_output: Some("DP-3".into()), ..Default::default() };
+        assert_eq!(setup.kept_monitor(DisplayTarget::Virtual, "DP-3", &outputs).map(|output| output.name.as_str()), Some("DP-2"));
+        assert!(setup.kept_monitor(DisplayTarget::MainMonitor, "DP-2", &outputs).is_none());
+        // The main monitor is the stream output itself.
+        assert!(setup.kept_monitor(DisplayTarget::DummyPlug, "DP-2", &outputs).is_none());
+        let turned_off = DisplaySetup { keep_main_monitor: false, ..setup };
+        assert!(turned_off.kept_monitor(DisplayTarget::Virtual, "DP-3", &outputs).is_none());
     }
 
     #[test]

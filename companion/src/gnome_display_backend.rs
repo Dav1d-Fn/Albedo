@@ -407,8 +407,9 @@ impl DisplayBackend for GnomeDisplayBackend
     }
 
     /// 1. the current layout plus the stream output docked on the right (skipped when it is on
-    /// already), 2. only the stream output, at 0,0 and primary.
-    fn show_only_steps(&self, layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput]) -> Vec<DisplayStep>
+    /// already), 2. only the stream output, at 0,0 and primary (plus `kept` as it is, docked on
+    /// its right).
+    fn show_only_steps(&self, layout: &Value, output: &DisplayOutput, mode: &DisplayMode, outputs: &[DisplayOutput], kept: Option<&DisplayOutput>) -> Vec<DisplayStep>
     {
         let name = &output.name;
         let current = Self::current_config(layout);
@@ -426,9 +427,26 @@ impl DisplayBackend for GnomeDisplayBackend
             with_stream_output.push(Self::logical_monitor(x, y, scale, transform, false, name, &mode.id));
             steps.push(Self::apply_step(&with_stream_output, vec![stream_on.clone()]));
         }
+        let kept_name = kept.map(|kept| kept.name.as_str());
         let mut alone_expected = vec![stream_on];
-        alone_expected.extend(outputs.iter().filter(|other| other.enabled && other.name != *name).map(|other| (other.name.clone(), false, None)));
-        steps.push(Self::apply_step(&[Self::logical_monitor(0, 0, scale, transform, true, name, &mode.id)], alone_expected));
+        alone_expected.extend(
+            outputs
+                .iter()
+                .filter(|other| other.enabled && other.name != *name && Some(other.name.as_str()) != kept_name)
+                .map(|other| (other.name.clone(), false, None)),
+        );
+        let mut alone = vec![Self::logical_monitor(0, 0, scale, transform, true, name, &mode.id)];
+        let kept_logical_monitor = kept_name.and_then(|kept_name| current.iter().find(|logical_monitor| Self::has_connector(logical_monitor, kept_name)));
+        if let (Some(kept_name), Some(kept_logical_monitor)) = (kept_name, kept_logical_monitor)
+        {
+            let mut docked = kept_logical_monitor.clone();
+            docked["x"] = json!(Self::right_edge(layout, &alone[0]));
+            docked["y"] = json!(0);
+            docked["primary"] = json!(false);
+            alone.push(docked);
+            alone_expected.push((kept_name.to_string(), true, None));
+        }
+        steps.push(Self::apply_step(&alone, alone_expected));
         steps
     }
 
@@ -619,7 +637,7 @@ mod tests
     {
         let layout = layout();
         let outputs = GnomeDisplayBackend.outputs(&layout);
-        let steps = GnomeDisplayBackend.show_only_steps(&layout, &outputs[2], &outputs[2].modes[0], &outputs);
+        let steps = GnomeDisplayBackend.show_only_steps(&layout, &outputs[2], &outputs[2].modes[0], &outputs, None);
         assert_eq!(texts(&steps), vec![
             format!("{} 3 0 0 1.25 0 true 1 DP-2 3440x1440@164.900 0 2752 0 1.0 1 false 1 HDMI-A-1 1920x1200@59.950 0 \
                      3952 0 1.0 0 false 1 DP-3 1280x800@90.000 0 0", APPLY),
@@ -634,11 +652,21 @@ mod tests
     }
 
     #[test]
+    fn a_kept_monitor_docks_right_of_the_stream_output()
+    {
+        let layout = layout();
+        let outputs = GnomeDisplayBackend.outputs(&layout);
+        let steps = GnomeDisplayBackend.show_only_steps(&layout, &outputs[2], &outputs[2].modes[0], &outputs, Some(&outputs[0]));
+        assert_eq!(steps[1].text(), format!("{} 2 0 0 1.0 0 true 1 DP-3 1280x800@90.000 0 1280 0 1.25 0 false 1 DP-2 3440x1440@164.900 0 0", APPLY));
+        assert_eq!(steps[1].expected.last(), Some(&("DP-2".to_string(), true, None)));
+    }
+
+    #[test]
     fn an_output_that_is_on_already_goes_alone_in_one_step()
     {
         let layout = layout();
         let outputs = GnomeDisplayBackend.outputs(&layout);
-        let steps = GnomeDisplayBackend.show_only_steps(&layout, &outputs[0], &outputs[0].modes[1], &outputs);
+        let steps = GnomeDisplayBackend.show_only_steps(&layout, &outputs[0], &outputs[0].modes[1], &outputs, None);
         assert_eq!(texts(&steps), vec![format!("{} 1 0 0 1.25 0 true 1 DP-2 2560x1440@59.951 0 0", APPLY)]);
     }
 
