@@ -1,5 +1,3 @@
-use std::process::Command;
-
 use crate::host_environment::HostEnvironment;
 
 /// Puts a real monitor into standby and back through DDC/CI (`ddcutil`, VCP 0xD6 "power mode").
@@ -35,9 +33,8 @@ impl MonitorPower
 
     fn run(arguments: &[&str]) -> Result<String, String>
     {
-        let mut command = Command::new("timeout");
+        let mut command = HostEnvironment::command("timeout");
         command.arg("20").arg(Self::PROGRAM).args(arguments);
-        HostEnvironment::apply_to(&mut command);
         let output = command.output().map_err(|error| format!("cannot start ddcutil: {}", error))?;
         if !output.status.success()
         {

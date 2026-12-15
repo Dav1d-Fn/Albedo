@@ -6,7 +6,7 @@ import { PcModeMatcher } from "./model/PcModeMatcher";
 import { DefaultSettings } from "./model/DefaultSettings";
 import { DevicePalette } from "./model/DevicePalette";
 import { GameArt } from "./model/GameArt";
-import { AfterStreamAction, ArtKind, BackdropKind, DeviceId, UiLanguage, DeviceProfile, DiscoveredHost, LibraryEntry, PadButton, PcDisplays, PcModeRequest, CompanionUpdateStatus, Settings, StreamMode, SunshineLoginDraft, SteamGridDbKeyCheck, ImageDialogState, ImageDialogRow, RunningHostApp } from "./model/Types";
+import { AfterStreamAction, ArtKind, BackdropKind, DeviceId, UiLanguage, DeviceProfile, DiscoveredHost, LibraryEntry, PadButton, PcDisplays, PcModeRequest, CompanionUpdateStatus, HomeCache, Settings, StreamMode, SunshineLoginDraft, SteamGridDbKeyCheck, ImageDialogState, ImageDialogRow, RunningHostApp } from "./model/Types";
 import { AvailableUpdate, Backend } from "./services/Backend";
 import { CompanionArt } from "./services/CompanionArt";
 import { AfterStreamDialog } from "./views/AfterStreamDialog";
@@ -36,7 +36,7 @@ export type HostState = "loading" | "waking" | "online" | "error";
  * "setup" = no PC chosen yet, "wake" = PC unreachable and Wake-on-LAN possible, "waking" = magic packet sent,
  * "noMac" = PC unreachable and its MAC still unknown, "noList" = Sunshine answers but the game list failed.
  */
-export type StatusPanelKind = "setup" | "wake" | "waking" | "noMac" | "noList";
+export type StatusPanelKind = "setup" | "searching" | "wake" | "waking" | "noMac" | "noList";
 
 export interface LauncherState
 {
@@ -183,6 +183,11 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   /** Rotates the screenshot backdrop. */
   private backdropTimer = 0;
 
+  /** Saving the home cache waits a moment, so a few backdrops loaded in a row are written once. */
+  private homeCacheTimer = 0;
+
+  private static readonly homeCacheDelayMilliseconds = 5000;
+
   /** Counts backdrop loads, so a slow answer for a game that is no longer selected is dropped. */
   private backdropRequest = 0;
 
@@ -203,6 +208,18 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   private static readonly hostRecheckMilliseconds = 5000;
 
   private hostRecheckRunning = false;
+
+  /**
+   * Until then a failed attempt is tried again instead of shown: right after the start or a wake-up
+   * the Deck's Wi-Fi is often not back yet, so the first call fails although the PC is on.
+   */
+  private searchUntil = 0;
+
+  private static readonly searchMilliseconds = 20000;
+
+  private static readonly searchRetryMilliseconds = 2000;
+
+  private searchRetryTimer = 0;
 
   private unlistenStreamEnded: (() => void) | null = null;
 
@@ -323,7 +340,8 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
     else
     {
-      this.reloadGames(settings);
+      await this.restoreHomeCache(settings);
+      this.searchForHost(settings);
     }
     this.displayPollTimer = window.setInterval(() => this.pollDisplay(), LauncherApp.displayPollMilliseconds);
     this.hostRecheckTimer = window.setInterval(() => this.recheckUnreachableHost(), LauncherApp.hostRecheckMilliseconds);
@@ -350,6 +368,8 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     window.removeEventListener("resize", this.handleResize);
     window.clearInterval(this.displayPollTimer);
     window.clearInterval(this.hostRecheckTimer);
+    window.clearTimeout(this.searchRetryTimer);
+    window.clearTimeout(this.homeCacheTimer);
     this.unlistenStreamEnded?.();
     this.clearTimers();
     this.toastTimers.forEach((timer) => window.clearTimeout(timer));
@@ -545,6 +565,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
       this.setState({ games: [], hostState: "error", hostError: UiText.current.home.noPcYet });
       return;
     }
+    window.clearTimeout(this.searchRetryTimer);
     this.setState({ hostState: "loading", hostError: "" });
     try
     {
@@ -566,10 +587,30 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
     catch (fetchError)
     {
+      if (Date.now() < this.searchUntil)
+      {
+        console.info("PC not found yet, trying again", fetchError);
+        this.searchRetryTimer = window.setTimeout(() =>
+        {
+          // Only when nothing else (waking, a new reload) took over meanwhile.
+          if (this.mounted && this.state.hostState === "loading")
+          {
+            this.reloadGames();
+          }
+        }, LauncherApp.searchRetryMilliseconds);
+        return;
+      }
       // Unreachable PC or a reachable one whose list failed (e.g. Sunshine login): the status panel tells them apart.
       const hostReachable = await this.isHostReachable(settings);
       this.setState({ hostState: "error", hostError: String(fetchError), hostReachable });
     }
+  }
+
+  /** Start and wake-up: keeps looking for the PC for a while before the panel offers waking it. */
+  private searchForHost(settings: Settings = this.settings): void
+  {
+    this.searchUntil = Date.now() + LauncherApp.searchMilliseconds;
+    this.reloadGames(settings);
   }
 
   /** True when one of the PC's addresses accepts a connection on Sunshine's port (2 s timeout per address). */
@@ -648,6 +689,11 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     if (state.hostState === "waking")
     {
       return "waking";
+    }
+    if (state.hostState === "loading")
+    {
+      // Games from the last visit stay visible while the PC is looked for.
+      return state.games.length === 0 ? "searching" : null;
     }
     if (state.hostState !== "error")
     {
@@ -804,13 +850,65 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       console.warn("no cover art", artError);
     }
-    this.setState({ boxArt });
+    // Pictures from the cache stay until the companion answers, so nothing flickers back to Moonlight's.
+    this.setState((state) => ({ boxArt: { ...boxArt, ...state.boxArt } }));
 
     const companionArt = await this.companionArt.coversAndLogos(host, games);
-    // The companion's cover wins: it may be one set by hand.
-    this.setState((state) => ({ boxArt: { ...state.boxArt, ...companionArt.covers }, logos: companionArt.logos }));
+    if (companionArt !== null)
+    {
+      // The companion's cover wins: it may be one set by hand.
+      this.setState({ boxArt: { ...boxArt, ...companionArt.covers }, logos: companionArt.logos });
+    }
     // The companion's library is known now, so the selected game can get its backdrop.
     this.updateBackdrop(host);
+    this.scheduleHomeCacheSave();
+  }
+
+  /** Start: the games and pictures of the last visit, until the PC answers (see `HomeCache`). */
+  private async restoreHomeCache(settings: Settings): Promise<void>
+  {
+    let cache: HomeCache | null = null;
+    try
+    {
+      cache = await this.backend.loadHomeCache();
+    }
+    catch (cacheError)
+    {
+      console.warn("home cache not readable", cacheError);
+    }
+    if (cache === null || cache.host !== settings.host || this.state.hostState !== "loading")
+    {
+      return;
+    }
+    this.companionArt.restore(cache.companionEntries ?? [], cache.companionImages ?? {});
+    this.setState({ games: cache.games, boxArt: cache.boxArt, logos: cache.logos }, () => this.updateBackdrop(settings.host));
+  }
+
+  private scheduleHomeCacheSave(): void
+  {
+    window.clearTimeout(this.homeCacheTimer);
+    this.homeCacheTimer = window.setTimeout(() => this.saveHomeCache(), LauncherApp.homeCacheDelayMilliseconds);
+  }
+
+  /** Only what the PC confirmed: an online list, never the cached one again. */
+  private saveHomeCache(): void
+  {
+    const state = this.state;
+    if (state.settings === null || state.hostState !== "online")
+    {
+      return;
+    }
+    const companion = this.companionArt.snapshot();
+    const cache: HomeCache =
+    {
+      host: state.settings.host,
+      games: state.games,
+      boxArt: state.boxArt,
+      logos: state.logos,
+      companionEntries: companion.entries,
+      companionImages: companion.images,
+    };
+    this.backend.saveHomeCache(cache).catch((saveError) => console.warn("home cache not saved", saveError));
   }
 
   /**
@@ -1668,7 +1766,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       return;
     }
-    this.reloadGames();
+    this.searchForHost();
   }
 
   /**
@@ -2009,6 +2107,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
       const layer = { id: this.backdropLayerCounter, gameName, image };
       // Keep the previous picture underneath while the new one fades in.
       this.setState((state) => ({ backdropLayers: [...state.backdropLayers.slice(-1), layer] }));
+      this.scheduleHomeCacheSave();
     }
     if (this.companionArt.backdropCount(gameName, kind) > 1)
     {

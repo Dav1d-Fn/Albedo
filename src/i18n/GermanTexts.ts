@@ -94,6 +94,7 @@ export const germanTexts =
 
   home:
   {
+    searchingCached: "Suche den PC · Spiele vom letzten Mal",
     loadingGames: "Lade Spieleliste …",
     online: (gameCount: number) => "Online · " + gameCount + " Spiele · Sunshine bereit",
     unreachable: "Nicht erreichbar · Y lädt neu",
@@ -289,6 +290,9 @@ export const germanTexts =
 
   statusPanel:
   {
+    searchingEyebrow: "PC wird gesucht …",
+    searchingText: "Albedo verbindet sich mit dem PC und lädt die Spieleliste.",
+    searchingHint: "Nach dem Start oder Aufwachen braucht das WLAN manchmal ein paar Sekunden.",
     wakeEyebrow: "PC aus oder nicht erreichbar",
     wakeText: "Albedo kann den PC per Wake-on-LAN einschalten.",
     homeNetworkOnly: "Geht nur im Heimnetz – unterwegs (Tailscale) muss der PC schon laufen.",

@@ -84,7 +84,7 @@ impl dyn DisplayBackend
         {
             return directory;
         }
-        let user_id = std::process::Command::new("id")
+        let user_id = crate::host_environment::HostEnvironment::command("id")
             .arg("-u")
             .output()
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())

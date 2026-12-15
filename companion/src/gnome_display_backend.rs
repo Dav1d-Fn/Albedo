@@ -67,9 +67,8 @@ impl GnomeDisplayBackend
     /// the AppImage's libraries.
     fn host_command(program_and_arguments: &[String]) -> Command
     {
-        let mut command = Command::new(&program_and_arguments[0]);
+        let mut command = HostEnvironment::command(&program_and_arguments[0]);
         command.args(&program_and_arguments[1..]);
-        HostEnvironment::apply_to(&mut command);
         command.env("XDG_RUNTIME_DIR", <dyn DisplayBackend>::runtime_directory());
         command
     }

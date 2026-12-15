@@ -29,9 +29,8 @@ impl KdeDisplayBackend
     /// the companion's user service may lack, and without the AppImage's libraries.
     fn command(timeout_seconds: &str, arguments: &[String]) -> Command
     {
-        let mut command = Command::new("timeout");
+        let mut command = HostEnvironment::command("timeout");
         command.arg(timeout_seconds).args(arguments);
-        HostEnvironment::apply_to(&mut command);
         command
             .env("XDG_RUNTIME_DIR", <dyn DisplayBackend>::runtime_directory())
             .env("WAYLAND_DISPLAY", std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-1".into()))
@@ -85,9 +84,8 @@ impl KdeDisplayBackend
 
     fn systemctl(arguments: &[&str]) -> bool
     {
-        let mut command = Command::new("systemctl");
+        let mut command = HostEnvironment::command("systemctl");
         command.arg("--user").args(arguments);
-        HostEnvironment::apply_to(&mut command);
         command.output().map(|output| output.status.success()).unwrap_or(false)
     }
 
