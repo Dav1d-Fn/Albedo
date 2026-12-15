@@ -31,6 +31,7 @@ mod monitor_power;
 // Shared with the Deck launcher: takes over the folders from before the rename to Albedo.
 #[path = "../../src-tauri/src/legacy_directory_mover.rs"]
 mod legacy_directory_mover;
+mod login_session;
 mod lutris_source;
 mod preset_source;
 mod process_quitter;
@@ -42,6 +43,7 @@ mod steam_grid_db_client;
 mod steam_shortcut_source;
 mod steam_source;
 mod stream_display_request;
+mod stale_layout_recovery;
 mod stream_display_switcher;
 mod sunshine_app_builder;
 mod sunshine_client;
@@ -55,5 +57,6 @@ mod companion_service;
 pub use companion_service::CompanionService;
 pub use process_quitter::ProcessQuitter;
 pub use self_update::SelfUpdate;
+pub use stale_layout_recovery::StaleLayoutRecovery;
 pub use stream_display_switcher::StreamDisplaySwitcher;
 

@@ -445,9 +445,14 @@ Test the switch without a stream (prints the command only):
 SUNSHINE_CLIENT_WIDTH=1280 SUNSHINE_CLIENT_HEIGHT=800 SUNSHINE_CLIENT_FPS=90 sunshine-match-client --dry-run
 ```
 
-`sunshine-match-client` logs to `~/.local/state/sunshine-match-client.log`. If the PC ever stays
-on the virtual monitor (crash during a stream), `sunshine-match-client --restore` brings your
-screens back.
+`sunshine-match-client` logs to `~/.local/state/sunshine-match-client.log`. If the PC is shut
+down during a stream, Sunshine's undo never runs and KDE would bring the stream layout back with
+the next boot. At login `albedo-display-recovery.service` (a systemd user unit from the installer;
+Albedo Companion checks the same when it starts) puts your saved layout back if it is older than
+this login and Sunshine runs no app, so a stream of this login (paused or not) keeps its screen. It also wakes a
+main monitor Albedo left dark in DDC standby for the stream. Its lines start with `recover-stale:` in the
+log. If the PC still stays on the virtual monitor, `sunshine-match-client --restore` brings your
+screens back by hand.
 
 Both can be set up at once (`--dummy-plug HDMI-A-1 --virtual-monitor`); each profile on the Deck
 picks one under *Screen on the PC*.

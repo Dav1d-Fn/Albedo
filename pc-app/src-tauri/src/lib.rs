@@ -25,7 +25,7 @@ use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager};
 
-use albedo_companion_core::{CompanionService, ProcessQuitter, StreamDisplaySwitcher};
+use albedo_companion_core::{CompanionService, ProcessQuitter, StaleLayoutRecovery, StreamDisplaySwitcher};
 use art_search::ArtSearch;
 use art_search_result::ArtSearchResult;
 use companion_proxy::CompanionProxy;
@@ -173,7 +173,7 @@ fn art_search(app_handle: &AppHandle) -> Result<ArtSearch, String>
 ///   albedo-companion --exit             ends the running instance (the installer uses it to update)
 ///                                       (the app also updates itself: companion_updater.rs)
 ///   albedo-companion quit "<pattern>"   undo step of a Sunshine app: ends the game's processes
-///   albedo-companion display [--restore] [--dry-run]
+///   albedo-companion display [--restore | --recover-stale] [--dry-run]
 ///                                       prep/undo step of a Sunshine app (via sunshine-match-client):
 ///                                       switches the stream's monitor and puts it back
 pub fn run()
@@ -235,6 +235,9 @@ pub fn run()
             let updater = CompanionUpdater::start(app.handle().clone());
             app.manage(updater.clone());
             start_companion(updater);
+            // A stream layout left over from a shutdown during a stream; the systemd unit of
+            // pc-setup/install.sh does the same at login, the display lock keeps them apart.
+            StaleLayoutRecovery::run_in_background();
             if !start_hidden
             {
                 MainWindow::show(app.handle());

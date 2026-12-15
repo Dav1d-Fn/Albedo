@@ -146,6 +146,16 @@ restore the other way round) with 10–15 s limits and a rollback to the saved l
 fails. On KDE `xwaylandvideobridge` is paused around the switch. GNOME (`"backend": "gnome"`) sets
 the whole layout per step with `ApplyMonitorsConfig` (method temporary), so each step is a full
 configuration: current layout plus the stream output docked on the right, then the stream output alone.
+A saved layout that is still there
+when the next stream starts is kept (it is the real desktop, the screen shows a switched one), and
+`albedo-companion display --recover-stale` (login: systemd user unit `albedo-display-recovery.service`
+and the tray app's start) puts it back if it was saved before this login started (start of the
+user's KWin or gnome-shell, else boot time; a layout saved later always belongs to a stream of this login) and Sunshine's `serverinfo` reports no running app
+(`currentgame` 0, or Sunshine still unreachable after 2 min). Prep, undo and that check hold
+`~/.local/state/albedo-display.lock` while they change the layout. A monitor kept on in DDC standby
+keeps that standby through a reboot, so the standby lists its connector in
+`~/.local/state/albedo-monitor-standby` (a successful wake removes it) and the same login check wakes
+every monitor listed there.
 
 ```json
 {

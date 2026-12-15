@@ -11,7 +11,8 @@ use crate::display_setup::DisplaySetup;
 use crate::display_step::DisplayStep;
 use crate::display_target::DisplayTarget;
 use crate::host_environment::HostEnvironment;
-use crate::monitor_power::MonitorPower;
+use crate::monitor_power::{MonitorPower, StandbyMarker};
+use crate::stale_layout_recovery::StaleLayoutRecovery;
 use crate::stream_display_request::StreamDisplayRequest;
 
 /// Sunshine's prep command for the stream's monitor (`albedo-companion display`, called by
@@ -19,6 +20,9 @@ use crate::stream_display_request::StreamDisplayRequest;
 ///   display              before the stream: saves the layout, switches the profile's target
 ///                        to the client's resolution/FPS (SUNSHINE_CLIENT_WIDTH/HEIGHT/FPS)
 ///   display --restore    after the stream: puts the saved layout back
+///   display --recover-stale
+///                        at login: puts a layout back that a stream left switched (PC shut down
+///                        during the stream, the undo never ran), see `StaleLayoutRecovery`
 ///   --dry-run            only prints what would be done, changes nothing
 pub struct StreamDisplaySwitcher
 {
@@ -32,6 +36,10 @@ impl StreamDisplaySwitcher
     /// Same names as the shell script before, so a layout saved by it is still restored.
     const LOG_FILE: &'static str = "sunshine-match-client.log";
     const SAVED_LAYOUT_FILE: &'static str = "sunshine-match-client-layout.json";
+    /// Held while the layout changes, so prep, undo and the login recovery never switch at once.
+    const LOCK_FILE: &'static str = "albedo-display.lock";
+    /// Monitors in DDC standby for a stream, see `StandbyMarker`.
+    const STANDBY_MARKER_FILE: &'static str = "albedo-monitor-standby";
     /// How long a step may take until the desktop reports the expected state.
     const STEP_WAIT: Duration = Duration::from_secs(10);
     const POLL_INTERVAL: Duration = Duration::from_millis(500);
@@ -40,12 +48,14 @@ impl StreamDisplaySwitcher
     pub fn run_command_line(arguments: &[String]) -> i32
     {
         let mut restore = false;
+        let mut recover_stale = false;
         let mut dry_run = false;
         for argument in arguments
         {
             match argument.as_str()
             {
                 "--restore" => restore = true,
+                "--recover-stale" => recover_stale = true,
                 "--dry-run" => dry_run = true,
                 _ =>
                 {
@@ -64,6 +74,11 @@ impl StreamDisplaySwitcher
             }
         };
         let switcher = StreamDisplaySwitcher { backend, dry_run };
+        if recover_stale
+        {
+            return StaleLayoutRecovery::new(switcher).run();
+        }
+        let _lock = Self::lock_layout_changes();
         let result = if restore { switcher.restore() } else { switcher.switch() };
         match result
         {
@@ -132,19 +147,26 @@ impl StreamDisplaySwitcher
 
         let kept = setup.kept_monitor(target, &output_name, &outputs);
 
-        // A layout that already is the streaming layout means a stream ended without its undo:
-        // the saved file still holds the real layout then. (A kept monitor isn't found then, the
-        // stream output is primary: it may be the one more output that is on.)
+        // A saved layout that is still there means a stream ended without its undo (or one is
+        // on): the desktop shows a switched layout now and the file holds the real one, so it
+        // must not be overwritten. Only a successful restore removes it. (A kept monitor isn't
+        // found in a switched layout, the stream output is primary: it may be the one more
+        // output that is on.)
+        let saved_layout_file = Self::state_file(Self::SAVED_LAYOUT_FILE);
+        let keep_saved_layout = saved_layout_file.exists();
         let enabled_count = outputs.iter().filter(|output| output.enabled).count();
         let streaming_count = if setup.keep_main_monitor { 2 } else { 1 };
         let already_switched = output.enabled && output.current_mode_id == mode.id && (!target.is_exclusive() || enabled_count <= streaming_count);
-        let saved_layout_file = Self::state_file(Self::SAVED_LAYOUT_FILE);
-        if already_switched && saved_layout_file.exists()
+        if already_switched && keep_saved_layout
         {
             Self::log("already in streaming layout, keeping the saved layout");
             return Ok(None);
         }
-        if self.dry_run
+        if keep_saved_layout
+        {
+            Self::log("a saved layout from an earlier switch is still there, keeping it");
+        }
+        else if self.dry_run
         {
             println!("would save the current layout to {}", saved_layout_file.display());
         }
@@ -165,7 +187,7 @@ impl StreamDisplaySwitcher
         if let Err(message) = self.run_steps(&steps)
         {
             Self::log(&format!("{}, rolling back", message));
-            self.roll_back(&layout);
+            self.roll_back(&layout, !keep_saved_layout);
             return Err("switch failed, layout rolled back".into());
         }
         if let Some(kept) = kept
@@ -178,8 +200,10 @@ impl StreamDisplaySwitcher
 
     /// After a failed step: back to the layout from before the switch. When the desktop doesn't
     /// answer any more, the saved layout itself stands in for the live one (ids are unchanged).
-    fn roll_back(&self, saved_layout: &Value)
+    /// `remove_saved_layout` only when `layout_before` is what the file holds.
+    fn roll_back(&self, layout_before: &Value, remove_saved_layout: bool)
     {
+        let saved_layout = layout_before;
         let live_layout = self.backend.read_layout().unwrap_or_else(|_| saved_layout.clone());
         let result = self
             .backend
@@ -189,7 +213,7 @@ impl StreamDisplaySwitcher
         {
             Ok(()) =>
             {
-                if !self.dry_run
+                if remove_saved_layout && !self.dry_run
                 {
                     let _ = std::fs::remove_file(Self::state_file(Self::SAVED_LAYOUT_FILE));
                 }
@@ -198,6 +222,44 @@ impl StreamDisplaySwitcher
             Err(message) => Self::log(&format!("rollback failed: {} (sunshine-match-client --restore tries again)", message)),
         }
         self.run_extras(&self.backend.after_restore_commands());
+    }
+
+    /// The desktop lists its outputs: KWin is up and answers (the login recovery waits for it).
+    pub(crate) fn desktop_answers(&self) -> bool
+    {
+        self.backend.read_layout().map(|layout| !self.backend.outputs(&layout).is_empty()).unwrap_or(false)
+    }
+
+    /// When the saved layout was written; None without one.
+    pub(crate) fn saved_layout_time() -> Option<std::time::SystemTime>
+    {
+        std::fs::metadata(Self::state_file(Self::SAVED_LAYOUT_FILE)).and_then(|metadata| metadata.modified()).ok()
+    }
+
+    /// Wakes every monitor still listed in the standby marker (the login recovery after a
+    /// shutdown during a stream); each successful wake takes it off the list.
+    pub(crate) fn wake_marked_monitors(&self)
+    {
+        for connector in Self::standby_marker().connectors()
+        {
+            self.set_monitor_power(&connector, false);
+        }
+    }
+
+    /// A monitor Albedo put into DDC standby wasn't woken yet.
+    pub fn has_standby_marker() -> bool
+    {
+        !Self::standby_marker().connectors().is_empty()
+    }
+
+    pub(crate) fn standby_marker_time() -> Option<std::time::SystemTime>
+    {
+        Self::standby_marker().time()
+    }
+
+    fn standby_marker() -> StandbyMarker
+    {
+        StandbyMarker::at(Self::state_file(Self::STANDBY_MARKER_FILE))
     }
 
     /// A layout saved before a switch that wasn't put back yet: a stream (or a test) is on.
@@ -216,8 +278,8 @@ impl StreamDisplaySwitcher
         };
         let saved_layout: Value = serde_json::from_str(&saved_text).map_err(|error| format!("restore: saved layout unreadable: {}", error))?;
         let live_layout = self.backend.read_layout().map_err(|message| format!("restore: {}, nothing changed", message))?;
-        let steps = self.backend.restore_steps(&saved_layout, &live_layout).map_err(|message| format!("restore: {}", message))?;
-        // A monitor on in both layouts was kept on during the stream, in standby: awake first.
+        // A monitor on in both layouts was kept on during the stream, in standby: awake first
+        // (also without a standby marker, and also when the steps below can't be built).
         let live_outputs = self.backend.outputs(&live_layout);
         for saved_output in self.backend.outputs(&saved_layout).iter().filter(|output| output.enabled)
         {
@@ -226,6 +288,7 @@ impl StreamDisplaySwitcher
                 self.set_monitor_power(&saved_output.name, false);
             }
         }
+        let steps = self.backend.restore_steps(&saved_layout, &live_layout).map_err(|message| format!("restore: {}", message))?;
         let result = self.run_steps(&steps);
         self.run_extras(&self.backend.after_restore_commands());
         result.map_err(|message| format!("restore: {}", message))?;
@@ -294,10 +357,26 @@ impl StreamDisplaySwitcher
             return;
         }
         Self::log(&format!("ddcutil: {} {}", action, connector));
-        let result = if standby { MonitorPower::standby(connector) } else { MonitorPower::wake(connector) };
-        if let Err(message) = result
+        // Listed before the standby: the monitor keeps it through a reboot, the marker must too.
+        let marker = Self::standby_marker();
+        if standby
         {
-            Self::log(&format!("{} {}: {}", action, connector, message));
+            marker.add(connector);
+        }
+        let result = if standby { MonitorPower::standby(connector) } else { MonitorPower::wake(connector) };
+        match result
+        {
+            // A failed standby leaves the monitor lit; a failed wake is tried again at next login.
+            Ok(()) if !standby => marker.remove(connector),
+            Ok(()) => {}
+            Err(message) =>
+            {
+                Self::log(&format!("{} {}: {}", action, connector, message));
+                if standby
+                {
+                    marker.remove(connector);
+                }
+            }
         }
     }
 
@@ -321,6 +400,23 @@ impl StreamDisplaySwitcher
         }
     }
 
+    /// Waits for (and then holds, until the file is dropped) the lock on layout changes. None
+    /// when the lock file can't be opened; switching goes on unlocked then, as before the lock.
+    pub(crate) fn lock_layout_changes() -> Option<std::fs::File>
+    {
+        let lock_file = std::fs::OpenOptions::new().create(true).write(true).open(Self::state_file(Self::LOCK_FILE)).ok()?;
+        // flock is released by the kernel when the file closes, also when the process dies.
+        let locked = unsafe { libc::flock(std::os::unix::io::AsRawFd::as_raw_fd(&lock_file), libc::LOCK_EX) } == 0;
+        if locked
+        {
+            Some(lock_file)
+        }
+        else
+        {
+            None
+        }
+    }
+
     fn client_number(variable: &str, fallback: u32) -> u32
     {
         std::env::var(variable).ok().and_then(|value| value.trim().parse().ok()).unwrap_or(fallback)
@@ -334,7 +430,7 @@ impl StreamDisplaySwitcher
     }
 
     /// To stdout (Sunshine's log) and to ~/.local/state/sunshine-match-client.log.
-    fn log(message: &str)
+    pub(crate) fn log(message: &str)
     {
         let line = format!("{} {}", Self::timestamp(), message);
         println!("{}", line);

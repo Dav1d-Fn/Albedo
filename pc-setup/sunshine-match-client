@@ -5,6 +5,8 @@
 # knows the route the Deck profile picked: virtual connector, dummy plug, main monitor or none.
 #   sunshine-match-client                      (do: uses SUNSHINE_CLIENT_WIDTH/HEIGHT/FPS from Sunshine)
 #   sunshine-match-client --restore            (undo: restores the saved layout)
+#   sunshine-match-client --recover-stale      (login: restores a layout a shutdown during a stream left
+#                                               switched, if Sunshine runs no app; albedo-display-recovery.service)
 #   sunshine-match-client --dry-run            (only prints the chosen mode and command)
 #   sunshine-match-client --restore --dry-run  (only prints the restore command)
 # The outputs come from ~/.config/sunshine-match-client.conf (VIRTUAL_OUTPUT=…, DUMMY_OUTPUT=…,

@@ -176,9 +176,74 @@ impl SunshineClient
         }
     }
 
+    /// The id of the app Sunshine runs right now (a stream may be connected or paused), None when
+    /// nothing runs, Err when Sunshine doesn't answer. Asks `serverinfo` on Sunshine's plain HTTP
+    /// port, which needs neither the login nor a client certificate.
+    pub fn running_app_id(&self) -> Result<Option<String>, String>
+    {
+        let url = format!("http://127.0.0.1:{}/serverinfo?uniqueid=0123456789ABCDEF", Self::http_port(&self.config.sunshine_url));
+        let curl_output = HostEnvironment::command("curl")
+            .args(["-s", "--max-time", "3", &url])
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|error| format!("{}: {}", RequestLanguage::pick("curl nicht startbar", "Cannot start curl"), error))?;
+        let serverinfo_xml = String::from_utf8_lossy(&curl_output.stdout).to_string();
+        if !curl_output.status.success() || !serverinfo_xml.contains("<root")
+        {
+            return Err(RequestLanguage::pick("Sunshine nicht erreichbar", "Sunshine unreachable"));
+        }
+        Ok(Self::current_game_id(&serverinfo_xml))
+    }
+
+    /// Sunshine's HTTP port is one below its web UI port (47989 next to 47990).
+    fn http_port(web_url: &str) -> u16
+    {
+        let web_port = web_url
+            .trim_end_matches('/')
+            .rsplit(':')
+            .next()
+            .and_then(|port_text| port_text.parse::<u16>().ok())
+            .unwrap_or(47990);
+        web_port.saturating_sub(1)
+    }
+
+    /// `<currentgame>123</currentgame>` from the serverinfo XML; "0" or missing = nothing runs.
+    fn current_game_id(serverinfo_xml: &str) -> Option<String>
+    {
+        let start_tag = "<currentgame>";
+        let value_start = serverinfo_xml.find(start_tag)? + start_tag.len();
+        let value_length = serverinfo_xml[value_start..].find("</currentgame>")?;
+        let app_id = serverinfo_xml[value_start..value_start + value_length].trim();
+        if app_id.is_empty() || app_id == "0"
+        {
+            None
+        }
+        else
+        {
+            Some(app_id.to_string())
+        }
+    }
+
     /// Escaping for a double-quoted value in a curl config file.
     fn escape(value: &str) -> String
     {
         value.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn reads_the_running_app_and_the_http_port()
+    {
+        assert_eq!(SunshineClient::current_game_id("<root status_code=\"200\"><currentgame>881448767</currentgame></root>").as_deref(), Some("881448767"));
+        assert_eq!(SunshineClient::current_game_id("<root><currentgame>0</currentgame></root>"), None);
+        assert_eq!(SunshineClient::current_game_id("<root></root>"), None);
+        assert_eq!(SunshineClient::http_port("https://localhost:47990"), 47989);
+        assert_eq!(SunshineClient::http_port("https://localhost:48000/"), 47999);
+        assert_eq!(SunshineClient::http_port("https://localhost"), 47989);
     }
 }

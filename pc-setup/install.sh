@@ -42,6 +42,9 @@ fi
 config_file="$HOME/.config/sunshine-match-client.conf"
 match_client_target="$HOME/.local/bin/sunshine-match-client"
 saved_layout_file="$HOME/.local/state/sunshine-match-client-layout.json"
+# At login: puts back a layout a stream left switched when the PC was shut down during it.
+recovery_unit_name="albedo-display-recovery.service"
+recovery_unit_target="$HOME/.config/systemd/user/$recovery_unit_name"
 edid_target="/etc/virtual-display-edid.bin"
 apply_script_target="/usr/local/bin/apply-virtual-display.sh"
 service_name="virtual-display-edid.service"
@@ -304,6 +307,14 @@ then
 
     remove_virtual_monitor
 
+    if [ -e "$recovery_unit_target" ]
+    then
+        info "Removing $recovery_unit_name"
+        run systemctl --user disable "$recovery_unit_name" || true
+        run rm -f "$recovery_unit_target"
+        run systemctl --user daemon-reload || true
+    fi
+
     remove_old_companion_services
     if [ -x "$app_target" ]
     then
@@ -497,6 +508,34 @@ do
 done
 info "Installing sunshine-match-client to $match_client_target"
 run install -Dm 755 "$script_dir/sunshine-match-client" "$match_client_target"
+
+# Sunshine's undo never runs when the PC is shut down during a stream, and KWin brings the stream
+# layout back with the next boot. This unit puts the saved layout back at login when Sunshine runs
+# no app (the tray app checks the same on start, a lock keeps the two apart).
+info "Installing $recovery_unit_name (puts the screen layout back after a shutdown during a stream)"
+if $dry_run
+then
+    echo "    [dry-run] write $recovery_unit_target"
+else
+    mkdir -p "$(dirname "$recovery_unit_target")"
+    cat > "$recovery_unit_target" <<UNIT
+[Unit]
+Description=Albedo: restore the screen layout a stream left switched
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+# Waits up to 1 min for the desktop and 2 min for Sunshine, then decides.
+ExecStart=$match_client_target --recover-stale
+TimeoutStartSec=300
+
+[Install]
+WantedBy=graphical-session.target
+UNIT
+fi
+run systemctl --user daemon-reload || true
+run systemctl --user enable "$recovery_unit_name" || warn "Could not enable $recovery_unit_name"
 desktop="$(detect_desktop)"
 if [ -z "$desktop" ]
 then
