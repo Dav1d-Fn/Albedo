@@ -51,6 +51,13 @@ pub trait DisplayBackend
         Vec::new()
     }
 
+    /// Commands after a switch that kept a second monitor on (dark) next to `stream_output`:
+    /// windows must still open on the stream output only. Undone by `after_restore_commands`.
+    fn keep_windows_on_commands(&self, _stream_output: &str) -> Vec<Vec<String>>
+    {
+        Vec::new()
+    }
+
     fn run(&self, command: &[String]) -> Result<(), String>;
 }
 

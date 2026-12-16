@@ -192,6 +192,7 @@ impl StreamDisplaySwitcher
         }
         if let Some(kept) = kept
         {
+            self.run_extras(&self.backend.keep_windows_on_commands(&output_name));
             self.set_monitor_power(&kept.name, true);
         }
         Self::log("done");

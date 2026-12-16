@@ -2,6 +2,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
+use crate::companion_config::home_directory;
 use crate::display_backend::DisplayBackend;
 use crate::display_mode::DisplayMode;
 use crate::display_output::DisplayOutput;
@@ -24,6 +25,9 @@ impl KdeDisplayBackend
     /// change (seen 2026-11-21 and 2026-11-27). Sunshine's global_prep_cmd from pc-setup stops it
     /// during streams, the switcher does it too so a switch outside Sunshine is just as safe.
     const VIDEO_BRIDGE_UNIT: &'static str = "app-org.kde.xwaylandvideobridge@autostart.service";
+    /// KWin script that keeps windows on the stream output while the main monitor is kept on.
+    const WINDOW_SCRIPT_NAME: &'static str = "albedo-stream-windows";
+    const WINDOW_SCRIPT_FILE: &'static str = ".local/state/albedo-stream-windows.js";
 
     /// kscreen-doctor wrapped in `timeout`, with the Wayland environment Sunshine's service and
     /// the companion's user service may lack, and without the AppImage's libraries.
@@ -80,6 +84,37 @@ impl KdeDisplayBackend
         let mode_width = current_mode.and_then(|mode| mode["size"]["width"].as_i64()).unwrap_or(0);
         let mode_height = current_mode.and_then(|mode| mode["size"]["height"].as_i64()).unwrap_or(0);
         output["pos"]["x"].as_i64().unwrap_or(0) + mode_width.max(mode_height)
+    }
+
+    /// KWin opens a new window on the output under the mouse pointer, not on the primary one, and
+    /// the pointer often stays on the kept (dark) monitor. This script sends every window that is
+    /// open, opens or moves later to the stream output, as if it were the only one.
+    fn window_script(stream_output: &str) -> String
+    {
+        format!(
+            r#"const streamOutputName = {};
+function moveToStream(window) {{
+    if (!window.normalWindow && !window.dialog && !window.utility && !window.splash) return;
+    const output = workspace.screens.find(screen => screen.name === streamOutputName);
+    if (output && window.output !== output) workspace.sendClientToScreen(window, output);
+}}
+function watch(window) {{
+    moveToStream(window);
+    window.outputChanged.connect(() => moveToStream(window));
+}}
+workspace.stackingOrder.forEach(watch);
+workspace.windowAdded.connect(watch);
+"#,
+            serde_json::to_string(stream_output).unwrap_or_default()
+        )
+    }
+
+    fn kwin_scripting(method: &str, arguments: &[String]) -> Vec<String>
+    {
+        let mut command: Vec<String> = ["dbus-send", "--session", "--print-reply", "--dest=org.kde.KWin", "/Scripting"].map(String::from).to_vec();
+        command.push(format!("org.kde.kwin.Scripting.{}", method));
+        command.extend(arguments.iter().map(|argument| format!("string:{}", argument)));
+        command
     }
 
     fn systemctl(arguments: &[&str]) -> bool
@@ -278,15 +313,34 @@ impl DisplayBackend for KdeDisplayBackend
         Vec::new()
     }
 
-    /// Starts it again when the login's autostart has it (the unit exists) and it isn't running.
+    /// Unloads the window script (unloading one that isn't loaded is harmless) and starts the
+    /// video bridge again when the login's autostart has it (the unit exists) and it isn't running.
     fn after_restore_commands(&self) -> Vec<Vec<String>>
     {
+        let mut commands = vec![Self::kwin_scripting("unloadScript", &[Self::WINDOW_SCRIPT_NAME.into()])];
         let unit_exists = Self::systemctl(&["cat", Self::VIDEO_BRIDGE_UNIT]);
         if unit_exists && !Self::systemctl(&["is-active", "--quiet", Self::VIDEO_BRIDGE_UNIT])
         {
-            return vec![vec!["systemctl".into(), "--user".into(), "start".into(), "--no-block".into(), Self::VIDEO_BRIDGE_UNIT.into()]];
+            commands.push(vec!["systemctl".into(), "--user".into(), "start".into(), "--no-block".into(), Self::VIDEO_BRIDGE_UNIT.into()]);
         }
-        Vec::new()
+        commands
+    }
+
+    /// Writes the window script and has KWin load it fresh (an old one from an earlier stream
+    /// goes first) and start it.
+    fn keep_windows_on_commands(&self, stream_output: &str) -> Vec<Vec<String>>
+    {
+        let script_path = home_directory().join(Self::WINDOW_SCRIPT_FILE);
+        if std::fs::write(&script_path, Self::window_script(stream_output)).is_err()
+        {
+            return Vec::new();
+        }
+        let script_path = script_path.to_string_lossy().to_string();
+        vec![
+            Self::kwin_scripting("unloadScript", &[Self::WINDOW_SCRIPT_NAME.into()]),
+            Self::kwin_scripting("loadScript", &[script_path, Self::WINDOW_SCRIPT_NAME.into()]),
+            Self::kwin_scripting("start", &[]),
+        ]
     }
 
     fn run(&self, command: &[String]) -> Result<(), String>
@@ -382,6 +436,16 @@ mod tests
             "kscreen-doctor output.HDMI-A-1.priority.2 output.DP-2.priority.1",
         ]);
         assert_eq!(steps[0].expected, vec![("HDMI-A-1".to_string(), true, Some("1".to_string())), ("DP-2".to_string(), true, Some("23".to_string()))]);
+    }
+
+    #[test]
+    fn window_script_targets_the_stream_output()
+    {
+        assert!(KdeDisplayBackend::window_script("DP-3").starts_with("const streamOutputName = \"DP-3\";"));
+        assert_eq!(
+            KdeDisplayBackend::kwin_scripting("loadScript", &["/a.js".into(), "n".into()]).join(" "),
+            "dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript string:/a.js string:n"
+        );
     }
 
     #[test]
