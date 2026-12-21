@@ -1308,8 +1308,8 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }));
   }
 
-  /** Spielen, Gerät, Danach, Bild setzen. */
-  public static readonly detailButtonCount = 4;
+  /** Spielen, Gerät, Danach, Bild setzen, Entfernen. */
+  public static readonly detailButtonCount = 5;
 
   private detailButton(button: PadButton): void
   {
@@ -1360,9 +1360,37 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       this.cycleAfterStreamForGame();
     }
-    else
+    else if (detailIndex === 3)
     {
       this.openImageDialog();
+    }
+    else
+    {
+      this.removeSelectedGame();
+    }
+  }
+
+  /** Detail page: takes the game out of the Sunshine list, e.g. after it was uninstalled on the PC. */
+  public async removeSelectedGame(): Promise<void>
+  {
+    const gameName = this.selectedGame();
+    if (gameName === undefined)
+    {
+      return;
+    }
+    try
+    {
+      await this.backend.companionRemoveApp(this.connectedHost(), gameName);
+      this.showToast({ kind: "ok", eyebrow: UiText.current.toasts.removed, name: gameName, spec: "", sub: UiText.current.toasts.noLongerInList });
+      this.setState((state) =>
+      {
+        const games = state.games.filter((name) => name !== gameName);
+        return { screen: "home", zone: "games", games, gameIndex: Math.min(state.gameIndex, Math.max(0, games.length - 1)) };
+      });
+    }
+    catch (removeError)
+    {
+      this.showError(UiText.current.toasts.removeFailed, String(removeError));
     }
   }
 
@@ -2817,7 +2845,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
   }
 
-  /** Group names in the order the companion sent them. */
+  /** Group names in the order the companion sent them, then the "already in the list" group. */
   public libraryGroups(): string[]
   {
     const groups: string[] = [];
@@ -2828,13 +2856,45 @@ export default class LauncherApp extends React.Component<object, LauncherState>
         groups.push(entry.group);
       }
     }
+    if (this.addedLibraryEntries().length > 0)
+    {
+      groups.push(UiText.current.library.inListGroup);
+    }
     return groups;
   }
 
   public libraryEntriesOfGroup(groupIndex: number = this.state.libraryGroupIndex): LibraryEntry[]
   {
     const group = this.libraryGroups()[groupIndex];
+    if (group === UiText.current.library.inListGroup)
+    {
+      return this.addedLibraryEntries();
+    }
     return this.state.library.filter((entry) => entry.group === group);
+  }
+
+  /**
+   * Everything in the Sunshine list: added library entries plus games the PC no longer reports
+   * (uninstalled in Steam etc.), so those can still be removed with X.
+   */
+  private addedLibraryEntries(): LibraryEntry[]
+  {
+    const added = this.state.library.filter((entry) => entry.inSunshine);
+    const knownNames = new Set(this.state.library.map((entry) => entry.name));
+    const orphans = this.state.games
+      .filter((gameName) => !knownNames.has(gameName))
+      .map((gameName): LibraryEntry => ({
+        id: "sunshine:" + gameName,
+        name: gameName,
+        group: UiText.current.library.inListGroup,
+        hasCover: false,
+        inSunshine: true,
+        hasHero: false,
+        hasLogo: false,
+        screenshotCount: 0,
+        customArt: [],
+      }));
+    return [...added, ...orphans];
   }
 
   public selectedLibraryEntry(): LibraryEntry | undefined
@@ -2990,6 +3050,12 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       await this.backend.companionRemoveApp(this.connectedHost(), entry.name);
       this.markLibraryEntry(entry.id, false);
+      this.setState((state) => ({ games: state.games.filter((gameName) => gameName !== entry.name) }), () =>
+      {
+        // In the "in the list" group the removed tile disappears.
+        const lastIndex = Math.max(0, this.libraryEntriesOfGroup().length - 1);
+        this.setState((state) => ({ libraryItemIndex: Math.min(state.libraryItemIndex, lastIndex) }));
+      });
       this.showToast({ kind: "ok", eyebrow: UiText.current.toasts.removed, name: entry.name, spec: "", sub: UiText.current.toasts.noLongerInList });
     }
     catch (removeError)

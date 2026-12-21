@@ -177,3 +177,14 @@ export function PowerIcon()
     </svg>
   );
 }
+
+export function TrashIcon()
+{
+  return (
+    <svg {...strokeProps}>
+      <path d="M4.5 7h15" />
+      <path d="M9.5 7V4.5h5V7" />
+      <path d="M6.5 7l1 12.5h9l1-12.5" />
+    </svg>
+  );
+}

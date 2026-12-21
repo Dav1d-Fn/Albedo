@@ -409,6 +409,7 @@ export const englishTexts: TextTable =
     enterLogin: "Enter login",
     remove: "Remove",
     addEntry: "Add",
+    inListGroup: "In your list",
   },
 
   sunshineLogin:
