@@ -366,8 +366,12 @@ export class BrowserMock
         case "companion_remove_app":
           return null;
         case "check_for_update":
-          // Open http://localhost:1430/?update to see the update dialog.
-          return new URLSearchParams(window.location.search).has("update") ? { version: "0.2.0", currentVersion: "0.1.0", notes: pick("Neue Bilder, Fehler behoben.", "New pictures, bugs fixed.") } : null;
+          // Open http://localhost:1430/?update to see the update dialog; Beta, then Release offers the way back.
+          if (args.leaveBeta === true)
+          {
+            return { version: "0.2.4", currentVersion: "0.3.0-beta.1", notes: "", goesBack: true };
+          }
+          return new URLSearchParams(window.location.search).has("update") ? { version: "0.2.0", currentVersion: "0.1.0", notes: pick("Neue Bilder, Fehler behoben.", "New pictures, bugs fixed."), goesBack: false } : null;
         case "install_update":
           return new Promise((_resolve, reject) => window.setTimeout(() => reject(pick("Testfehler im Browser", "Test error in the browser")), 1500));
         default:

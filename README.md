@@ -233,7 +233,8 @@ Releases are signed, and both apps only install releases signed with the project
   closed. Nothing installs on its own: you click it in one of those places.
 - **Update channel:** *Release* (default) or *Beta*, on the Deck under **Connection → Updates**, on the
   PC in the companion's settings, each for its own app. *Beta* also offers pre-releases, and the
-  finished release once it is out. Back on *Release*, a beta stays until a newer release appears.
+  finished release once it is out. Switching back
+  to *Release* offers to install the latest finished version again.
 - Deck and companion compare an API version; when they don't fit, the Deck says which one to
   update.
 

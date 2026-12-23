@@ -17,7 +17,8 @@ function updateText(update: UpdateStatus): string
   }
   if (update.state === "available" || update.state === "downloading")
   {
-    return texts.update.available(update.available?.version ?? "");
+    const version = update.available?.version ?? "";
+    return update.available?.goesBack ? texts.update.goBack(version) : texts.update.available(version);
   }
   return texts.update.states[update.state];
 }

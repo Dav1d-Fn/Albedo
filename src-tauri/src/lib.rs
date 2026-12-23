@@ -399,15 +399,15 @@ async fn companion_set_steam_grid_db_key(host: String, key: String) -> Result<()
 }
 
 #[tauri::command]
-async fn check_for_update(app: AppHandle, beta: bool) -> Option<AvailableUpdate>
+async fn check_for_update(app: AppHandle, beta: bool, leave_beta: bool) -> Option<AvailableUpdate>
 {
-    AppUpdater::check(&app, beta).await
+    AppUpdater::check(&app, beta, leave_beta).await
 }
 
 #[tauri::command]
-async fn install_update(app: AppHandle, beta: bool) -> Result<(), String>
+async fn install_update(app: AppHandle, beta: bool, leave_beta: bool) -> Result<(), String>
 {
-    AppUpdater::install(&app, beta).await
+    AppUpdater::install(&app, beta, leave_beta).await
 }
 
 /// Takes over settings.json and the picture cache from the old app id once, before the UI loads

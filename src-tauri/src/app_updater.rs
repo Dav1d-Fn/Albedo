@@ -11,6 +11,8 @@ pub struct AvailableUpdate
     pub version: String,
     pub current_version: String,
     pub notes: String,
+    /// An older release, offered to leave the installed beta.
+    pub goes_back: bool,
 }
 
 /// Looks for a newer signed release on GitHub (`latest.json` of the chosen channel) and replaces the AppImage with it.
@@ -27,13 +29,13 @@ impl AppUpdater
     }
 
     /// None when there is no newer version or the check fails (offline, private repository).
-    pub async fn check(app: &AppHandle, beta: bool) -> Option<AvailableUpdate>
+    pub async fn check(app: &AppHandle, beta: bool, leave_beta: bool) -> Option<AvailableUpdate>
     {
         if !Self::runs_as_appimage()
         {
             return None;
         }
-        let check_result = match ReleaseChannel::updater(app, Self::UPDATER_FILE, beta)
+        let check_result = match ReleaseChannel::updater(app, Self::UPDATER_FILE, beta, leave_beta)
         {
             Ok(updater) => updater.check().await,
             Err(error) => Err(error),
@@ -41,6 +43,7 @@ impl AppUpdater
         match check_result
         {
             Ok(Some(update)) => Some(AvailableUpdate {
+                goes_back: ReleaseChannel::goes_back(&update.current_version, &update.version),
                 version: update.version.clone(),
                 current_version: update.current_version.clone(),
                 notes: update.body.clone().unwrap_or_default(),
@@ -55,9 +58,9 @@ impl AppUpdater
     }
 
     /// Downloads, verifies the signature, swaps the AppImage and restarts into the new version.
-    pub async fn install(app: &AppHandle, beta: bool) -> Result<(), String>
+    pub async fn install(app: &AppHandle, beta: bool, leave_beta: bool) -> Result<(), String>
     {
-        let updater = ReleaseChannel::updater(app, Self::UPDATER_FILE, beta).map_err(|error| error.to_string())?;
+        let updater = ReleaseChannel::updater(app, Self::UPDATER_FILE, beta, leave_beta).map_err(|error| error.to_string())?;
         let update = updater
             .check()
             .await

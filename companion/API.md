@@ -37,7 +37,7 @@ release at start and every 6 hours, see the README's self-update section):
   "version": "0.1.0",
   "apiVersion": 1,
   "state": "available",
-  "available": { "version": "0.2.0", "notes": "Albedo v0.2.0" },
+  "available": { "version": "0.2.0", "notes": "Albedo v0.2.0", "goesBack": false },
   "progress": null,
   "message": ""
 }
@@ -47,12 +47,14 @@ release at start and every 6 hours, see the README's self-update section):
 game; starts by itself once `currentgame` is 0), `downloading` (`progress`: `{ "downloaded", "total" }`
 bytes, `total` may be null), `installing`, `restarting`, `failed` (`message` says why; the old
 AppImage stays) or `unsupported` (`--headless`, `tauri dev`; `message` says to rerun the
-installer). Companions from before this endpoint answer 404.
+installer). `goesBack` is true for an older release,
+offered when a beta is installed and the update channel is Release. Companions from before this
+endpoint answer 404.
 
 ### `POST /api/update`
 
 No body. Installs the update `GET /api/update` reported: only ever the release the updater's own
-endpoint (`latest-companion.json` on the latest GitHub release) names, verified with the
+endpoint (`latest-companion.json` of the chosen update channel) names, verified with the
 project's signing key; nothing from the request decides what is installed. The AppImage is
 replaced at its path (`~/Applications/Albedo-Companion-x86_64.AppImage`) and the app starts again
 in the tray, so the API is gone for a few seconds. Same access rule as every endpoint (home

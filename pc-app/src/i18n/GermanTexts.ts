@@ -23,6 +23,7 @@ export const germanTexts =
 
   update:
   {
+    goBack: (version: string) => "Zurück auf Release " + version,
     available: (version: string) => "Update " + version + " verfügbar",
     install: "Installieren",
     downloading: (percent: number) => "Update lädt … " + percent + " %",
@@ -254,7 +255,7 @@ export const germanTexts =
     updateChannel: "Update-Kanal",
     channelRelease: "Release",
     channelBeta: "Beta",
-    channelHelp: "Beta bringt neue Versionen früher, zum Testen. Albedo auf dem Deck hat seinen eigenen Schalter.",
+    channelHelp: "Beta bringt neue Versionen früher, zum Testen. Zurück auf Release bietet links unten wieder die letzte fertige Version an. Albedo auf dem Deck hat seinen eigenen Schalter.",
     system: "System",
     gridDbKey: "SteamGridDB-Schlüssel (optional)",
     gridDbPlaceholder: "Für mehr Bilder in der Bildersuche",

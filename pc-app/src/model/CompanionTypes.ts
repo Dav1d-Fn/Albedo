@@ -28,7 +28,8 @@ export interface UpdateStatus
   version: string;
   apiVersion: number;
   state: "idle" | "available" | "postponed" | "downloading" | "installing" | "restarting" | "failed" | "unsupported";
-  available: { version: string; notes: string } | null;
+  /** `goesBack`: an older release, offered to leave the installed beta. */
+  available: { version: string; notes: string; goesBack: boolean } | null;
   progress: { downloaded: number; total: number | null } | null;
   message: string;
 }

@@ -25,6 +25,7 @@ export const englishTexts: TextTable =
 
   update:
   {
+    goBack: (version: string) => "Back to release " + version,
     available: (version: string) => "Update " + version + " available",
     install: "Install",
     downloading: (percent: number) => "Downloading update … " + percent + " %",
@@ -256,7 +257,7 @@ export const englishTexts: TextTable =
     updateChannel: "Update channel",
     channelRelease: "Release",
     channelBeta: "Beta",
-    channelHelp: "Beta brings new versions earlier, for testing. Albedo on the Deck has its own switch.",
+    channelHelp: "Beta brings new versions earlier, for testing. Back on Release, the latest finished version is offered at the bottom left. Albedo on the Deck has its own switch.",
     system: "System",
     gridDbKey: "SteamGridDB key (optional)",
     gridDbPlaceholder: "For more pictures in the picture search",

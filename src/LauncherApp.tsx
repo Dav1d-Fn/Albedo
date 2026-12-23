@@ -345,7 +345,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
     this.displayPollTimer = window.setInterval(() => this.pollDisplay(), LauncherApp.displayPollMilliseconds);
     this.hostRecheckTimer = window.setInterval(() => this.recheckUnreachableHost(), LauncherApp.hostRecheckMilliseconds);
-    this.checkForUpdate(settings.betaUpdates);
+    this.checkForUpdate(settings.betaUpdates, false);
   }
 
   public componentDidUpdate(_previousProps: object, previousState: LauncherState): void
@@ -3622,7 +3622,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
 
   // ---------------------------------------------------------------- self-update
 
-  /** Stores the update channel and looks right away whether it has something newer. */
+  /** Stores the update channel and checks it right away; leaving Beta offers the way back to the newest release. */
   public setBetaUpdates(betaUpdates: boolean): void
   {
     if (betaUpdates === this.settings.betaUpdates)
@@ -3630,13 +3630,13 @@ export default class LauncherApp extends React.Component<object, LauncherState>
       return;
     }
     this.updateSettings((settings) => ({ ...settings, betaUpdates }));
-    this.checkForUpdate(betaUpdates);
+    this.checkForUpdate(betaUpdates, !betaUpdates);
   }
 
   /** Asks GitHub at start and after a change of the channel; the dialog never opens over a stream that is starting or running. */
-  private async checkForUpdate(betaUpdates: boolean): Promise<void>
+  private async checkForUpdate(betaUpdates: boolean, leaveBeta: boolean): Promise<void>
   {
-    const available = await this.backend.checkForUpdate(betaUpdates);
+    const available = await this.backend.checkForUpdate(betaUpdates, leaveBeta);
     // The channel may have been switched back while GitHub answered. At start the answer can come
     // before the loaded settings reached the state.
     const currentChannel = this.state.settings?.betaUpdates ?? betaUpdates;
@@ -3674,7 +3674,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     try
     {
       // Restarts the launcher on success, so nothing after this line runs then.
-      await this.backend.installUpdate(this.settings.betaUpdates);
+      await this.backend.installUpdate(this.settings.betaUpdates, update.goesBack);
     }
     catch (installError)
     {

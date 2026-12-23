@@ -25,6 +25,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "reqwest 0.12.28",
+ "semver",
  "serde",
  "serde_json",
  "tauri",

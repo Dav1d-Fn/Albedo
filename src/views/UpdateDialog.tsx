@@ -25,7 +25,7 @@ export function UpdateDialog(props: { app: LauncherApp })
   return (
     <div className="dialog">
       <div className="dcard">
-        <div className="teyebrow">{t.update.available}</div>
+        <div className="teyebrow">{update.goesBack ? t.update.goBack : t.update.available}</div>
         <div className="tname">{t.update.version(update.version)}</div>
         <div className="tsub">{sub}</div>
         {update.notes !== "" && !update.installing && <div className="tsub">{update.notes}</div>}
@@ -34,11 +34,11 @@ export function UpdateDialog(props: { app: LauncherApp })
           <div className="actions dialogactions">
             <button className="btn primary f" onClick={() => app.installUpdate()}>
               <span className="glyph sm">A</span>
-              {update.error === "" ? t.update.install : t.update.retry}
+              {update.error !== "" ? t.update.retry : update.goesBack ? t.update.goBackInstall : t.update.install}
             </button>
             <button className="btn" onClick={() => app.closeUpdate()}>
               <span className="glyph sm">B</span>
-              {t.update.later}
+              {update.goesBack ? t.update.keepBeta : t.update.later}
             </button>
           </div>
         )}

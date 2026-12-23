@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use albedo_companion_core::SelfUpdate;
 use serde_json::{json, Value};
 use tauri::AppHandle;
+use tauri_plugin_updater::Updater;
 
 use crate::beta_setting_file::BetaSettingFile;
 use crate::host_environment::HostEnvironment;
@@ -129,9 +130,22 @@ impl CompanionUpdater
         let _ = self.wake_sender.send(());
     }
 
+    /// The updater of the stored channel. On Release an installed beta is always offered the way
+    /// back: unlike the Deck's dialog, the offer only waits in the tray menu and the window.
+    fn updater(&self) -> tauri_plugin_updater::Result<Updater>
+    {
+        let beta = BetaSettingFile::load();
+        ReleaseChannel::updater(&self.app_handle, Self::UPDATER_FILE, beta, !beta)
+    }
+
+    fn goes_back(&self, offered_version: &str) -> bool
+    {
+        ReleaseChannel::goes_back(&self.app_handle.package_info().version.to_string(), offered_version)
+    }
+
     async fn check(&self)
     {
-        let check_result = match ReleaseChannel::updater(&self.app_handle, Self::UPDATER_FILE, BetaSettingFile::load())
+        let check_result = match self.updater()
         {
             Ok(updater) => updater.check().await,
             Err(error) => Err(error),
@@ -148,7 +162,8 @@ impl CompanionUpdater
             }
         };
         println!("[updater] check: {:?}", available.as_ref().map(|(version, _)| version));
-        TrayIcon::show_update(&self.app_handle, available.as_ref().map(|(version, _)| version.as_str()));
+        let offer = available.as_ref().map(|(version, _)| (version.as_str(), self.goes_back(version)));
+        TrayIcon::show_update(&self.app_handle, offer);
         let mut state = self.lock();
         state.phase = if available.is_some() { "available" } else { "idle" };
         state.available = available;
@@ -181,8 +196,7 @@ impl CompanionUpdater
 
     async fn download_and_install(&self) -> Result<(), String>
     {
-        let updater = ReleaseChannel::updater(&self.app_handle, Self::UPDATER_FILE, BetaSettingFile::load())
-            .map_err(|error| error.to_string())?;
+        let updater = self.updater().map_err(|error| error.to_string())?;
         let update = updater
             .check()
             .await
@@ -282,7 +296,7 @@ impl SelfUpdate for CompanionUpdater
         json!({
             "version": self.app_handle.package_info().version.to_string(),
             "state": state.phase,
-            "available": state.available.as_ref().map(|(version, notes)| json!({ "version": version, "notes": notes })),
+            "available": state.available.as_ref().map(|(version, notes)| json!({ "version": version, "notes": notes, "goesBack": self.goes_back(version) })),
             "progress": if busy { json!({ "downloaded": state.downloaded_bytes, "total": state.total_bytes }) } else { Value::Null },
             "message": state.message,
         })

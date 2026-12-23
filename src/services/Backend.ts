@@ -18,6 +18,8 @@ export interface AvailableUpdate
   version: string;
   currentVersion: string;
   notes: string;
+  /** An older release, offered to leave the installed beta. */
+  goesBack: boolean;
 }
 
 /** All calls into the Rust side (src-tauri/src/lib.rs). */
@@ -307,15 +309,15 @@ export class Backend
     return listen<PadButton>("pad-button", (event) => handler(event.payload));
   }
 
-  /** Null when the launcher is up to date, offline, or not running as AppImage. `beta`: also offers beta releases. */
-  public checkForUpdate(beta: boolean): Promise<AvailableUpdate | null>
+  /** Null when the launcher is up to date, offline, or not running as AppImage. `beta`: also offers beta releases; `leaveBeta`: also an older release while a beta is installed. */
+  public checkForUpdate(beta: boolean, leaveBeta: boolean): Promise<AvailableUpdate | null>
   {
-    return invoke<AvailableUpdate | null>("check_for_update", { beta });
+    return invoke<AvailableUpdate | null>("check_for_update", { beta, leaveBeta });
   }
 
   /** Replaces the AppImage and restarts the launcher; only returns on failure. */
-  public installUpdate(beta: boolean): Promise<void>
+  public installUpdate(beta: boolean, leaveBeta: boolean): Promise<void>
   {
-    return invoke<void>("install_update", { beta });
+    return invoke<void>("install_update", { beta, leaveBeta });
   }
 }

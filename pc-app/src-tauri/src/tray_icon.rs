@@ -52,14 +52,14 @@ impl TrayIcon
     }
 
     /// Adds or removes the "Update verfügbar" entry.
-    pub fn show_update(app_handle: &AppHandle, available_version: Option<&str>)
+    pub fn show_update(app_handle: &AppHandle, offer: Option<(&str, bool)>)
     {
         let Some(tray) = app_handle.tray_by_id(Self::TRAY_ID)
         else
         {
             return;
         };
-        match Self::menu(app_handle, available_version)
+        match Self::menu(app_handle, offer)
         {
             Ok(menu) =>
             {
@@ -69,7 +69,7 @@ impl TrayIcon
         }
     }
 
-    fn menu(app_handle: &AppHandle, available_version: Option<&str>) -> tauri::Result<Menu<tauri::Wry>>
+    fn menu(app_handle: &AppHandle, offer: Option<(&str, bool)>) -> tauri::Result<Menu<tauri::Wry>>
     {
         // The tray exists before any window, so the system language decides, not the settings.
         let german = std::env::var("LANG").unwrap_or_default().starts_with("de");
@@ -83,18 +83,17 @@ impl TrayIcon
         };
         let open_item = MenuItem::with_id(app_handle, Self::OPEN_ID, open_text, true, None::<&str>)?;
         let quit_item = MenuItem::with_id(app_handle, Self::QUIT_ID, quit_text, true, None::<&str>)?;
-        let Some(version) = available_version
+        let Some((version, goes_back)) = offer
         else
         {
             return Menu::with_items(app_handle, &[&open_item, &quit_item]);
         };
-        let update_text = if german
+        let update_text = match (german, goes_back)
         {
-            format!("Update verfügbar ({}) – installieren", version)
-        }
-        else
-        {
-            format!("Update available ({}) – install", version)
+            (true, true) => format!("Zurück auf Release {} – installieren", version),
+            (true, false) => format!("Update verfügbar ({}) – installieren", version),
+            (false, true) => format!("Back to release {} – install", version),
+            (false, false) => format!("Update available ({}) – install", version),
         };
         let update_item = MenuItem::with_id(app_handle, Self::UPDATE_ID, update_text, true, None::<&str>)?;
         Menu::with_items(app_handle, &[&update_item, &open_item, &quit_item])
