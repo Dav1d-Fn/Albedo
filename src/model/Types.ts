@@ -112,6 +112,8 @@ export interface Settings
   steamGridDbKey?: string;
   /** UI language; "" = follow the system language (German if it is German, else English). */
   language: UiLanguage | "";
+  /** Update channel of the launcher: true also offers beta releases (GitHub pre-releases). */
+  betaUpdates: boolean;
   /** "<game name>|<device>" -> mode index remembered for that game. */
   rememberedModes: Record<string, number>;
 }

@@ -426,6 +426,11 @@ export const englishTexts: TextTable =
 
   update:
   {
+    section: "Updates",
+    channel: "Update channel",
+    channelRelease: "Release",
+    channelBeta: "Beta",
+    channelNote: "Beta brings new versions earlier, for testing. Back on Release, the beta stays until a newer release is out. The companion on the PC has its own switch.",
     available: "Update available",
     version: (version: string) => "Version " + version,
     installed: (version: string) => "Version " + version + " is installed.",

@@ -59,6 +59,8 @@ export interface PcAppState
   screen: Screen;
   /** "" = system language; stored in ~/.config/albedo-companion/ui-language. */
   language: UiLanguage | "";
+  /** Update channel: true also offers beta releases; stored in ~/.config/albedo-companion/update-channel. */
+  betaUpdates: boolean;
   /** Last four characters of the companion's SteamGridDB key, "" = none, null = not known (companion down). */
   steamGridDbKeyHint: string | null;
   /** What is typed into the key field; stored in the companion once typing pauses. */
@@ -113,6 +115,7 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
 {
   private static readonly PAIRING_POLL_MILLISECONDS = 2000;
   private static readonly TOAST_MILLISECONDS = 4000;
+  private static readonly CHANNEL_CHECK_MILLISECONDS = 4000;
 
   private static readonly KEY_CHECK_DELAY_MILLISECONDS = 800;
 
@@ -129,6 +132,7 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
     {
       screen: "library",
       language: props.language,
+      betaUpdates: false,
       steamGridDbKeyHint: null,
       steamGridDbKeyDraft: "",
       health: null,
@@ -168,6 +172,7 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
   public componentDidMount(): void
   {
     void Companion.setLanguage(UiText.language).then(() => this.reloadAll());
+    void Companion.loadBetaUpdates().then((betaUpdates) => this.setState({ betaUpdates }));
   }
 
   public componentWillUnmount(): void
@@ -903,6 +908,26 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
     this.setState({ language, groupFilter: FILTER_ALL });
     Companion.saveLanguageSetting(language).catch((error) => this.showToast(String(error), true));
     void Companion.setLanguage(UiText.language).then(() => this.reloadAll());
+  }
+
+  public async changeBetaUpdates(betaUpdates: boolean): Promise<void>
+  {
+    if (betaUpdates === this.state.betaUpdates)
+    {
+      return;
+    }
+    try
+    {
+      await Companion.saveBetaUpdates(betaUpdates);
+      this.setState({ betaUpdates });
+      await this.reloadUpdate();
+      // The check asks GitHub in the background; its answer is there a moment later.
+      window.setTimeout(() => void this.reloadUpdate(), PcApp.CHANNEL_CHECK_MILLISECONDS);
+    }
+    catch (error)
+    {
+      this.showToast(String(error), true);
+    }
   }
 
   /** Which key the companion holds (shared with the Deck); the key itself never comes back. */

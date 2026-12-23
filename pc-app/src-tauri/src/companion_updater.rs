@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 use albedo_companion_core::SelfUpdate;
 use serde_json::{json, Value};
 use tauri::AppHandle;
-use tauri_plugin_updater::UpdaterExt;
 
+use crate::beta_setting_file::BetaSettingFile;
 use crate::host_environment::HostEnvironment;
+use crate::release_channel::ReleaseChannel;
 use crate::tray_icon::TrayIcon;
 use crate::ui_language::UiLanguage;
 
@@ -23,6 +24,8 @@ struct UpdaterState
     total_bytes: Option<u64>,
     message: String,
     install_requested: bool,
+    /// The channel was switched: check now instead of at the next CHECK_INTERVAL.
+    check_requested: bool,
 }
 
 /// Self-update of Albedo Companion from its signed GitHub release (`latest-companion.json`, own
@@ -41,6 +44,7 @@ pub struct CompanionUpdater
 
 impl CompanionUpdater
 {
+    const UPDATER_FILE: &'static str = "latest-companion.json";
     const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
     /// How often a postponed install looks again whether the game has ended.
     const WORKER_TICK: Duration = Duration::from_secs(60);
@@ -63,6 +67,7 @@ impl CompanionUpdater
                 total_bytes: None,
                 message: String::new(),
                 install_requested: false,
+                check_requested: false,
             }),
             wake_sender,
         });
@@ -79,7 +84,8 @@ impl CompanionUpdater
         let mut last_check: Option<Instant> = None;
         loop
         {
-            let check_due = last_check.map_or(true, |checked_at| checked_at.elapsed() >= Self::CHECK_INTERVAL);
+            let check_requested = std::mem::take(&mut self.lock().check_requested);
+            let check_due = check_requested || last_check.map_or(true, |checked_at| checked_at.elapsed() >= Self::CHECK_INTERVAL);
             if check_due && !self.lock().install_requested
             {
                 tauri::async_runtime::block_on(self.check());
@@ -105,9 +111,27 @@ impl CompanionUpdater
         }
     }
 
+    /// After a switch of the channel: forgets the other channel's offer and checks again.
+    pub fn channel_changed(&self)
+    {
+        {
+            let mut state = self.lock();
+            if state.phase == "unsupported" || state.install_requested || state.phase == "restarting"
+            {
+                return;
+            }
+            state.phase = "idle";
+            state.available = None;
+            state.message.clear();
+            state.check_requested = true;
+        }
+        TrayIcon::show_update(&self.app_handle, None);
+        let _ = self.wake_sender.send(());
+    }
+
     async fn check(&self)
     {
-        let check_result = match self.app_handle.updater()
+        let check_result = match ReleaseChannel::updater(&self.app_handle, Self::UPDATER_FILE, BetaSettingFile::load())
         {
             Ok(updater) => updater.check().await,
             Err(error) => Err(error),
@@ -157,7 +181,8 @@ impl CompanionUpdater
 
     async fn download_and_install(&self) -> Result<(), String>
     {
-        let updater = self.app_handle.updater().map_err(|error| error.to_string())?;
+        let updater = ReleaseChannel::updater(&self.app_handle, Self::UPDATER_FILE, BetaSettingFile::load())
+            .map_err(|error| error.to_string())?;
         let update = updater
             .check()
             .await

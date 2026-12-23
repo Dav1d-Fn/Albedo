@@ -304,6 +304,18 @@ export function ConnectionScreen(props: { app: LauncherApp })
               </div>
             </div>
           </div>
+
+          <div className="rhead clabel">{t.update.section}</div>
+          <div className={"row" + rowFocus(LauncherApp.updateChannelRowIndex)} ref={rowScroll(LauncherApp.updateChannelRowIndex)}>
+            <button className="rlabel" onClick={() => app.activateConnectionRow(LauncherApp.updateChannelRowIndex)}>{t.update.channel}</button>
+            <div className="ctrl">
+              <div className="seg">
+                <button className={"segb" + (app.settings.betaUpdates ? "" : " on")} onClick={() => app.setBetaUpdates(false)}>{t.update.channelRelease}</button>
+                <button className={"segb" + (app.settings.betaUpdates ? " on" : "")} onClick={() => app.setBetaUpdates(true)}>{t.update.channelBeta}</button>
+              </div>
+            </div>
+          </div>
+          <div className="dnote" style={{ paddingLeft: 20 }}>{t.update.channelNote}</div>
         </div>
       </div>
     </div>

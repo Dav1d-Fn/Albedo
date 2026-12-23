@@ -46,6 +46,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: v__VERSION__
           releaseDraft: false
+          # v0.3.0-beta.1 etc.: a pre-release, so releases/latest (the "Release" channel) skips it.
+          prerelease: ${{ startsWith(github.ref, 'refs/tags/') && contains(github.ref_name, '-') }}
           # Updater artifacts (.sig + latest.json) only here, so local builds need no signing key.
           args: --bundles appimage --config {"bundle":{"createUpdaterArtifacts":true}}
 
@@ -139,3 +141,19 @@ jobs:
           sha256sum -- *.AppImage > SHA256SUMS
           cat SHA256SUMS
           gh release upload "$tag" --clobber Albedo-Companion-x86_64.AppImage Albedo-Companion-x86_64.AppImage.sig latest-companion.json SHA256SUMS
+
+      # The "Beta" channel of both updaters (src-tauri/src/release_channel.rs): one fixed pre-release
+      # whose updater files always point at the newest build, so beta users also get the finished release.
+      # ponytail: last build wins; a hotfix below a running beta (0.2.5 after 0.3.0-beta.1) hides that
+      # beta from new beta users until the next one is built.
+      - name: Beta channel
+        run: |
+          tag="v$(jq -r .version src-tauri/tauri.conf.json)"
+          mkdir channel
+          gh release download "$tag" --pattern "latest*.json" --dir channel
+          if ! gh release view beta-channel > /dev/null 2>&1
+          then
+            gh release create beta-channel --prerelease --target "$GITHUB_SHA" --title "Beta channel (updater files)" \
+              --notes "Only the files the updaters read when their update channel is set to Beta. Nothing to download here, see the releases."
+          fi
+          gh release upload beta-channel --clobber channel/latest.json channel/latest-companion.json

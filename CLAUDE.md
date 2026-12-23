@@ -29,6 +29,7 @@ Design source: Claude design canvas https://claude.ai/artifact/UpFs3Nat5Q983TyyA
   - `art_search.rs` – picture search for "Bild setzen": Steam shop and libretro thumbnails (`libretro_thumbnails.rs`, retro systems, no key) + SteamGridDB through the companion's pass-through `GET /api/steamgriddb/…` (the key lives only in the companion's config.json, shared by Deck and PC app; an old settings `steamGridDbKey` is pushed there once and dropped); the picked picture goes to the companion through an upload token like a phone upload
   - `companion_client.rs` – HTTP client for the companion service on the PC (`companion/API.md`), `library_entry.rs` is its list item
   - `app_updater.rs` – self-update from signed GitHub releases (`tauri-plugin-updater`, only when running as AppImage)
+  - `release_channel.rs` – update channel Release/Beta (settings `betaUpdates`; PC app: `~/.config/albedo-companion/update-channel`): Beta reads the updater files in the fixed pre-release `beta-channel`, filled by every build; the PC app uses it via `#[path]`
   - `ui_language.rs` – language of Rust messages for the UI (`set_language` from the frontend); companion calls send it as `Accept-Language`
   - `host_environment.rs` – strips the AppImage's LD_LIBRARY_PATH etc. before starting host programs (flatpak)
 - `companion/` – library crate (no binary of its own): the HTTP API for the Deck (`CompanionService`), port 47995
@@ -45,6 +46,7 @@ Design source: Claude design canvas https://claude.ai/artifact/UpFs3Nat5Q983TyyA
 - Stale layout after a shutdown during a stream: `companion/src/stale_layout_recovery.rs` (`display --recover-stale`) restores the saved layout at login when it is older than the login (`login_session.rs`: user's KWin or gnome-shell start, else boot) and Sunshine's `serverinfo` shows no running app; run by the systemd user unit `albedo-display-recovery.service` (`pc-setup/install.sh`, removed by `--uninstall`) and once by the tray app on start; `~/.local/state/albedo-display.lock` serializes it with prep/undo. It also wakes every monitor in `~/.local/state/albedo-monitor-standby` (`StandbyMarker` in `monitor_power.rs`: connectors put into DDC standby, listed before the standby, removed by a successful wake), since a monitor keeps its DDC standby through a reboot
 - `artwork/steam/` – Steam pictures the installer copies (cover, wide, hero, logo, icon)
 - `.github/workflows/release.yml` – tag `v*` → signed AppImage + `latest.json` on Ubuntu 22.04
+- Beta: version and tag with suffix (`v0.3.0-beta.1`) → GitHub pre-release, only offered on the Beta channel
 - Every GitHub release gets a title (`Albedo vX.Y.Z - …`) and notes in the style of v0.1.0: intro sentence, "What's Inside:" with one emoji line per change, 📦 install commands, 📝 tested-on note. The workflow only names it `vX.Y.Z`, so set both with `gh release edit` after the build.
 - `src/` – frontend
   - `LauncherApp.tsx` – root class component, owns all state and the button logic

@@ -25,6 +25,7 @@ export class DefaultSettings
       backdropKind: "hero",
       backdropKindPerGame: {},
       language: "",
+      betaUpdates: false,
       profiles:
       {
         handheld:

@@ -307,15 +307,15 @@ export class Backend
     return listen<PadButton>("pad-button", (event) => handler(event.payload));
   }
 
-  /** Null when the launcher is up to date, offline, or not running as AppImage. */
-  public checkForUpdate(): Promise<AvailableUpdate | null>
+  /** Null when the launcher is up to date, offline, or not running as AppImage. `beta`: also offers beta releases. */
+  public checkForUpdate(beta: boolean): Promise<AvailableUpdate | null>
   {
-    return invoke<AvailableUpdate | null>("check_for_update");
+    return invoke<AvailableUpdate | null>("check_for_update", { beta });
   }
 
   /** Replaces the AppImage and restarts the launcher; only returns on failure. */
-  public installUpdate(): Promise<void>
+  public installUpdate(beta: boolean): Promise<void>
   {
-    return invoke<void>("install_update");
+    return invoke<void>("install_update", { beta });
   }
 }

@@ -1,7 +1,7 @@
+use crate::release_channel::ReleaseChannel;
 use crate::ui_language::UiLanguage;
 use serde::Serialize;
 use tauri::AppHandle;
-use tauri_plugin_updater::UpdaterExt;
 
 /// What the frontend shows in the "Update verfügbar" dialog.
 #[derive(Serialize)]
@@ -13,11 +13,13 @@ pub struct AvailableUpdate
     pub notes: String,
 }
 
-/// Looks for a newer signed release on GitHub (`latest.json`) and replaces the AppImage with it.
+/// Looks for a newer signed release on GitHub (`latest.json` of the chosen channel) and replaces the AppImage with it.
 pub struct AppUpdater;
 
 impl AppUpdater
 {
+    const UPDATER_FILE: &'static str = "latest.json";
+
     /// Only the installed AppImage can replace itself; `tauri dev` and the rpm never update.
     fn runs_as_appimage() -> bool
     {
@@ -25,13 +27,13 @@ impl AppUpdater
     }
 
     /// None when there is no newer version or the check fails (offline, private repository).
-    pub async fn check(app: &AppHandle) -> Option<AvailableUpdate>
+    pub async fn check(app: &AppHandle, beta: bool) -> Option<AvailableUpdate>
     {
         if !Self::runs_as_appimage()
         {
             return None;
         }
-        let check_result = match app.updater()
+        let check_result = match ReleaseChannel::updater(app, Self::UPDATER_FILE, beta)
         {
             Ok(updater) => updater.check().await,
             Err(error) => Err(error),
@@ -53,9 +55,9 @@ impl AppUpdater
     }
 
     /// Downloads, verifies the signature, swaps the AppImage and restarts into the new version.
-    pub async fn install(app: &AppHandle) -> Result<(), String>
+    pub async fn install(app: &AppHandle, beta: bool) -> Result<(), String>
     {
-        let updater = app.updater().map_err(|error| error.to_string())?;
+        let updater = ReleaseChannel::updater(app, Self::UPDATER_FILE, beta).map_err(|error| error.to_string())?;
         let update = updater
             .check()
             .await

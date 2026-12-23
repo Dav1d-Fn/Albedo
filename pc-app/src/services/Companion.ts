@@ -52,6 +52,25 @@ export class Companion
     }
   }
 
+  /** Whether this app also updates to beta releases; in a plain browser (npm run dev) always false. */
+  public static async loadBetaUpdates(): Promise<boolean>
+  {
+    if ("__TAURI_INTERNALS__" in window)
+    {
+      return invoke<boolean>("load_beta_updates");
+    }
+    return false;
+  }
+
+  /** Stores the update channel; the app then checks it right away. */
+  public static async saveBetaUpdates(beta: boolean): Promise<void>
+  {
+    if ("__TAURI_INTERNALS__" in window)
+    {
+      await invoke("save_beta_updates", { beta });
+    }
+  }
+
   public static health(): Promise<Health>
   {
     return Companion.request("GET", "api/health");

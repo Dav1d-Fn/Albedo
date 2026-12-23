@@ -64,6 +64,14 @@ export function StatusScreen({ app, state }: { app: PcApp; state: PcAppState })
               </div>
             </div>
             <div className="field">
+              <span className="flabel">{texts.updateChannel}</span>
+              <div className="seg" role="group" aria-label={texts.updateChannel}>
+                <button type="button" className={state.betaUpdates ? "" : "on"} onClick={() => void app.changeBetaUpdates(false)}>{texts.channelRelease}</button>
+                <button type="button" className={state.betaUpdates ? "on" : ""} onClick={() => void app.changeBetaUpdates(true)}>{texts.channelBeta}</button>
+              </div>
+              <span className="help">{texts.channelHelp}</span>
+            </div>
+            <div className="field">
               <div className="flabelrow">
                 <label className="flabel" htmlFor="gridkey">{texts.gridDbKey}</label>
                 <button type="button" className="link" onClick={() => app.openSteamGridDbKeyPage()}>{texts.gridDbGetKey} ↗</button>

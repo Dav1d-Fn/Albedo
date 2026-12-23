@@ -19,6 +19,7 @@ mod moonlight_command;
 mod moonlight_host_entries;
 mod moonlight_pairing;
 mod pc_display_mode;
+mod release_channel;
 mod running_host_app;
 mod settings_store;
 mod stream_session;
@@ -398,15 +399,15 @@ async fn companion_set_steam_grid_db_key(host: String, key: String) -> Result<()
 }
 
 #[tauri::command]
-async fn check_for_update(app: AppHandle) -> Option<AvailableUpdate>
+async fn check_for_update(app: AppHandle, beta: bool) -> Option<AvailableUpdate>
 {
-    AppUpdater::check(&app).await
+    AppUpdater::check(&app, beta).await
 }
 
 #[tauri::command]
-async fn install_update(app: AppHandle) -> Result<(), String>
+async fn install_update(app: AppHandle, beta: bool) -> Result<(), String>
 {
-    AppUpdater::install(&app).await
+    AppUpdater::install(&app, beta).await
 }
 
 /// Takes over settings.json and the picture cache from the old app id once, before the UI loads

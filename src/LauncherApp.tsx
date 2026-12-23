@@ -345,7 +345,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
     this.displayPollTimer = window.setInterval(() => this.pollDisplay(), LauncherApp.displayPollMilliseconds);
     this.hostRecheckTimer = window.setInterval(() => this.recheckUnreachableHost(), LauncherApp.hostRecheckMilliseconds);
-    this.checkForUpdate();
+    this.checkForUpdate(settings.betaUpdates);
   }
 
   public componentDidUpdate(_previousProps: object, previousState: LauncherState): void
@@ -3139,7 +3139,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   // ---------------------------------------------------------------- connection and pairing
 
   /** Rows on the right side of the connection screen. */
-  public static readonly connectionRows = ["pair", "addresses", "moonlight", "afterStream", "streamSummary", "backdrop", "steamGridDb", "companion", "language"] as const;
+  public static readonly connectionRows = ["pair", "addresses", "moonlight", "afterStream", "streamSummary", "backdrop", "steamGridDb", "companion", "language", "updateChannel"] as const;
 
   public openConnection(): void
   {
@@ -3212,6 +3212,8 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   public static readonly steamGridDbRowIndex = LauncherApp.connectionRows.indexOf("steamGridDb");
 
   public static readonly languageRowIndex = LauncherApp.connectionRows.indexOf("language");
+
+  public static readonly updateChannelRowIndex = LauncherApp.connectionRows.indexOf("updateChannel");
 
   /** Stores the language and applies it right away; the Rust side and the companion follow. */
   public setLanguage(language: UiLanguage): void
@@ -3524,6 +3526,10 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       this.cycleLanguage();
     }
+    else if (row === "updateChannel")
+    {
+      this.setBetaUpdates(!this.settings.betaUpdates);
+    }
     else if (row === "companion")
     {
       this.installCompanionUpdate();
@@ -3616,11 +3622,25 @@ export default class LauncherApp extends React.Component<object, LauncherState>
 
   // ---------------------------------------------------------------- self-update
 
-  /** Asks GitHub once at start; the dialog never opens over a stream that is starting or running. */
-  private async checkForUpdate(): Promise<void>
+  /** Stores the update channel and looks right away whether it has something newer. */
+  public setBetaUpdates(betaUpdates: boolean): void
   {
-    const available = await this.backend.checkForUpdate();
-    if (available !== null && this.mounted && this.state.screen !== "connect" && this.state.screen !== "stream")
+    if (betaUpdates === this.settings.betaUpdates)
+    {
+      return;
+    }
+    this.updateSettings((settings) => ({ ...settings, betaUpdates }));
+    this.checkForUpdate(betaUpdates);
+  }
+
+  /** Asks GitHub at start and after a change of the channel; the dialog never opens over a stream that is starting or running. */
+  private async checkForUpdate(betaUpdates: boolean): Promise<void>
+  {
+    const available = await this.backend.checkForUpdate(betaUpdates);
+    // The channel may have been switched back while GitHub answered. At start the answer can come
+    // before the loaded settings reached the state.
+    const currentChannel = this.state.settings?.betaUpdates ?? betaUpdates;
+    if (available !== null && this.mounted && betaUpdates === currentChannel && this.state.screen !== "connect" && this.state.screen !== "stream")
     {
       this.setState({ update: { ...available, installing: false, error: "" } });
     }
@@ -3654,7 +3674,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     try
     {
       // Restarts the launcher on success, so nothing after this line runs then.
-      await this.backend.installUpdate();
+      await this.backend.installUpdate(this.settings.betaUpdates);
     }
     catch (installError)
     {

@@ -431,6 +431,11 @@ export const germanTexts =
 
   update:
   {
+    section: "Updates",
+    channel: "Update-Kanal",
+    channelRelease: "Release",
+    channelBeta: "Beta",
+    channelNote: "Beta bringt neue Versionen früher, zum Testen. Zurück auf Release bleibt die Beta, bis ein neueres Release erscheint. Der Companion auf dem PC hat seinen eigenen Schalter.",
     available: "Update verfügbar",
     version: (version: string) => "Version " + version,
     installed: (version: string) => "Version " + version + " ist installiert.",

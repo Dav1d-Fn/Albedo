@@ -231,6 +231,9 @@ Releases are signed, and both apps only install releases signed with the project
   at its path (`~/Applications/Albedo-Companion-x86_64.AppImage`, which the Sunshine undo steps
   call) and restarts it in the tray. While Sunshine runs a game, the install waits until it is
   closed. Nothing installs on its own: you click it in one of those places.
+- **Update channel:** *Release* (default) or *Beta*, on the Deck under **Connection → Updates**, on the
+  PC in the companion's settings, each for its own app. *Beta* also offers pre-releases, and the
+  finished release once it is out. Back on *Release*, a beta stays until a newer release appears.
 - Deck and companion compare an API version; when they don't fit, the Deck says which one to
   update.
 
@@ -567,6 +570,10 @@ publishes the release with `latest.json` for the Deck's updater, and the compani
 with its `.sig` and `latest-companion.json` for the companion's updater. The signing key is only in the repository
 secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` – without it, installed
 copies no longer accept updates.
+
+**Beta:** a version with a suffix (`0.3.0-beta.1` in all version files, tag `v0.3.0-beta.1`) becomes a
+GitHub pre-release, which only the *Beta* channel offers. Every build also puts its updater files
+into the fixed pre-release `beta-channel`, which that channel reads; don't delete it.
 
 ### Known quirks
 
