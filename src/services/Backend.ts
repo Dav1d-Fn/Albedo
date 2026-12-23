@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { DefaultSettings } from "../model/DefaultSettings";
 import { ModeText } from "../model/ModeText";
-import { UiLanguage, ArtKind, ArtSearchResult, CompanionLibrary, UploadToken, DeviceProfile, DiscoveredHost, PadButton, DisplayTarget, PcDisplays, PcModeRequest, CompanionUpdateStatus, HomeCache, RunningHostApp, Settings, StreamMode, SteamGridDbKeyCheck } from "../model/Types";
+import { UiLanguage, ArtKind, ArtSearchResult, CompanionLibrary, UploadToken, DeviceProfile, DiscoveredHost, PadButton, DisplayTarget, PcDisplays, PcModeRequest, CompanionUpdateStatus, HomeCache, NetworkSpeed, RunningHostApp, Settings, StreamMode, SteamGridDbKeyCheck } from "../model/Types";
 
 export interface StreamEnded
 {
@@ -143,6 +143,13 @@ export class Backend
   public companionSetStreamDisplay(host: string, target: DisplayTarget): Promise<void>
   {
     return invoke<void>("companion_set_stream_display", { host, target });
+  }
+
+  /** Downloads test data from the companion for about a second (2.5 s at most); rejects when nothing arrives. */
+  public async measureNetworkSpeed(host: string): Promise<NetworkSpeed>
+  {
+    const result = await invoke<{ state: "measured" | "unsupported"; mbps?: number }>("measure_network_speed", { host });
+    return { host, state: result.state, mbps: result.mbps ?? 0 };
   }
 
   /** Asks the PC to add a mode to its virtual monitor; the PC user confirms with the root password there. */

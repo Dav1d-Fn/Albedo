@@ -13,6 +13,8 @@ export const germanTexts =
 
   common:
   {
+    automaticBitrate: "Automatisch",
+    pickedAutomatically: (bitrateText: string) => bitrateText + " (automatisch)",
     on: "An",
     off: "Aus",
     auto: "AUTO",
@@ -144,6 +146,9 @@ export const germanTexts =
 
   connect:
   {
+    measuringNetwork: "Netz messen",
+    networkMeasured: (speedText: string) => "Netz gemessen · ca. " + speedText,
+    networkNotMeasured: "Netz nicht messbar · fester Wert",
     connectingTo: (hostName: string) => "Verbinde mit " + hostName,
     applyingProfile: (deviceName: string, spec: string) => deviceName + " setzen · " + spec,
     startingMoonlight: (gameName: string) => "Moonlight starten · " + gameName,
@@ -212,6 +217,12 @@ export const germanTexts =
 
   editor:
   {
+    networkMeasuring: "Netz wird gemessen …",
+    networkSpeed: (speedText: string) => "Netz gerade: ca. " + speedText,
+    networkAutomaticResult: (bitrateText: string) => " · Automatisch nimmt " + bitrateText,
+    networkUnsupported: "Netz messen geht erst nach einem Update von Albedo Companion am PC.",
+    networkFailed: "Netz gerade nicht messbar. Ist der PC an und läuft Albedo Companion?",
+    networkFallback: (bitrateText: string) => " Bis dahin startet der Stream mit " + bitrateText + ".",
     edit: "Bearbeiten",
     makeDefault: "Als Standard",
     isDefault: "Ist Standard",

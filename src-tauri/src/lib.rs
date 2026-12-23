@@ -18,6 +18,7 @@ mod moonlight_box_art;
 mod moonlight_command;
 mod moonlight_host_entries;
 mod moonlight_pairing;
+mod network_speed_test;
 mod pc_display_mode;
 mod release_channel;
 mod running_host_app;
@@ -47,6 +48,7 @@ use moonlight_app_quit::MoonlightAppQuit;
 use moonlight_box_art::MoonlightBoxArt;
 use moonlight_command::MoonlightCommand;
 use moonlight_pairing::MoonlightPairing;
+use network_speed_test::{NetworkSpeed, NetworkSpeedTest};
 use running_host_app::RunningHostApp;
 use settings_store::SettingsStore;
 use stream_session::StreamSession;
@@ -351,6 +353,15 @@ async fn companion_set_stream_display(host: String, target: String) -> Result<()
     result
 }
 
+/// How fast the PC reaches this device right now, over the address the stream uses.
+#[tauri::command]
+async fn measure_network_speed(host: String) -> Result<NetworkSpeed, String>
+{
+    let result = NetworkSpeedTest::run(CompanionClient::for_host(&host)?.speed_test_request()).await;
+    println!("[speed] {} -> {:?}", host, result);
+    result
+}
+
 #[tauri::command]
 async fn companion_add_display_mode(host: String, width: u32, height: u32, refresh_rate: u32) -> Result<serde_json::Value, String>
 {
@@ -483,6 +494,7 @@ pub fn run()
             companion_set_steam_grid_db_key,
             companion_display_modes,
             companion_set_stream_display,
+            measure_network_speed,
             companion_add_display_mode,
             companion_display_mode_request,
             companion_update_status,

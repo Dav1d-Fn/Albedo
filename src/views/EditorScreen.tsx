@@ -34,6 +34,7 @@ export function EditorScreen(props: { app: LauncherApp })
   const pcModeHint = PcModeMatcher.hint(state.pcDisplays, editMode);
   const pcModeInexact = PcModeMatcher.isInexact(state.pcDisplays, editMode);
   const pcModeRequestStatus = PcModeMatcher.requestStatus(state.pcModeRequest, editMode);
+  const networkHint = app.networkHint(editMode);
   const deviceOrder = app.settings.deviceOrder;
   const editDeviceIndex = Math.max(0, deviceOrder.indexOf(editDevice));
   const animationClass = (editDeviceIndex + state.editModeIndex + (onDeviceEntry ? 1 : 0)) % 2 ? "swapA" : "swapB";
@@ -95,7 +96,7 @@ export function EditorScreen(props: { app: LauncherApp })
                   : (
                     <span className="msub">
                       {modeIndex === app.currentModeIndex(editDevice) && <span className="adot" />}
-                      {ModeText.bitrate(mode.bitrateMbps) + " · " + ModeText.extra(mode)}
+                      {ModeText.bitrateSetting(mode) + " · " + ModeText.extra(mode)}
                     </span>
                   )}
               </button>
@@ -161,7 +162,7 @@ export function EditorScreen(props: { app: LauncherApp })
             }
             else if (row.type === "range")
             {
-              displayValue = ModeText.bitrate(value as number);
+              displayValue = ModeText.bitrateSetting(editMode);
             }
             else if (row.type === "bool")
             {
@@ -191,6 +192,9 @@ export function EditorScreen(props: { app: LauncherApp })
             {
               displayValue = value ? String(value) : t.editor.noScreen;
             }
+
+            // On "Automatisch" the bar shows what the measured network gives, empty while that is unknown.
+            const barValue = row.type !== "range" ? 0 : editMode.automaticBitrate ? app.automaticBitrateFor(editMode) ?? row.minimum! : value as number;
 
             return (
               <div key={row.key} style={{ display: "contents" }}>
@@ -227,7 +231,7 @@ export function EditorScreen(props: { app: LauncherApp })
                     {row.type === "range" && (
                       <>
                         <button className="arr" onClick={() => app.changeValue(rowIndex, -1, false)} aria-label={t.editor.lowerBitrate}><MinusIcon /></button>
-                        <span className="bar"><span style={{ width: Math.round(((value as number) - row.minimum!) / (row.maximum! - row.minimum!) * 100) + "%" }} /></span>
+                        <span className="bar"><span style={{ width: Math.round((barValue - row.minimum!) / (row.maximum! - row.minimum!) * 100) + "%" }} /></span>
                         <span key={bumpCount} className={"val short" + bumpClass}>{displayValue}</span>
                         <button className="arr" onClick={() => app.changeValue(rowIndex, 1, false)} aria-label={t.editor.raiseBitrate}><PlusIcon /></button>
                       </>
@@ -272,6 +276,7 @@ export function EditorScreen(props: { app: LauncherApp })
                     )}
                   </div>
                 </div>
+                {row.key === "bitrateMbps" && networkHint && <div className="nethint" role="status">{networkHint}</div>}
                 {row.key === "displayTarget" && (pcModeHint || pcModeRequestStatus) && (
                   <div className="pchint">
                     {pcModeHint}

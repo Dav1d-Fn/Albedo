@@ -30,16 +30,35 @@ export class ModeText
     return ModeText.shortResolution(mode.resolution) + " · " + mode.fps;
   }
 
-  /** "1440p · 120 FPS · 60 Mbit/s" */
+  /** "1440p · 120 FPS · 60 Mbit/s" or "1440p · 120 FPS · Automatisch" */
   public static spec(mode: StreamMode): string
   {
-    return ModeText.label(mode) + " FPS · " + ModeText.bitrate(mode.bitrateMbps);
+    return ModeText.label(mode) + " FPS · " + ModeText.bitrateSetting(mode);
   }
 
   /** "60 Mbit/s" (German) or "60 Mbps" (English). */
   public static bitrate(bitrateMbps: number): string
   {
     return bitrateMbps + " " + UiText.current.units.mbps;
+  }
+
+  /** What the profile is set to: "60 Mbit/s" or "Automatisch". */
+  public static bitrateSetting(mode: StreamMode): string
+  {
+    return mode.automaticBitrate ? UiText.current.common.automaticBitrate : ModeText.bitrate(mode.bitrateMbps);
+  }
+
+  /** What a stream really starts with: "60 Mbit/s" or "35 Mbit/s (automatisch)". */
+  public static startedBitrate(mode: StreamMode): string
+  {
+    const bitrateText = ModeText.bitrate(mode.bitrateMbps);
+    return mode.automaticBitrate ? UiText.current.common.pickedAutomatically(bitrateText) : bitrateText;
+  }
+
+  /** `spec` with the bitrate the stream really starts with. */
+  public static startedSpec(mode: StreamMode): string
+  {
+    return ModeText.label(mode) + " FPS · " + ModeText.startedBitrate(mode);
   }
 
   /** "HEVC · HDR" */

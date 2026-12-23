@@ -25,7 +25,7 @@ export function ConnectScreen(props: { app: LauncherApp })
           </div>
         </div>
         <div className="ctext">
-          <div className="eyebrow">{UiText.current.common.startsAs(app.profile().name, ModeText.spec(app.activeMode()))}</div>
+          <div className="eyebrow">{UiText.current.common.startsAs(app.profile().name, state.launchMode === null ? ModeText.spec(app.activeMode()) : ModeText.startedSpec(state.launchMode))}</div>
           <h2 className="ctitle2">{gameName}</h2>
         </div>
         <ol className="steps">

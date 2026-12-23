@@ -10,6 +10,8 @@ export const englishTexts: TextTable =
 
   common:
   {
+    automaticBitrate: "Automatic",
+    pickedAutomatically: (bitrateText: string) => bitrateText + " (automatic)",
     on: "On",
     off: "Off",
     auto: "AUTO",
@@ -141,6 +143,9 @@ export const englishTexts: TextTable =
 
   connect:
   {
+    measuringNetwork: "Measuring network",
+    networkMeasured: (speedText: string) => "Network measured · about " + speedText,
+    networkNotMeasured: "Can't measure network · fixed value",
     connectingTo: (hostName: string) => "Connecting to " + hostName,
     applyingProfile: (deviceName: string, spec: string) => "Applying " + deviceName + " · " + spec,
     startingMoonlight: (gameName: string) => "Starting Moonlight · " + gameName,
@@ -207,6 +212,12 @@ export const englishTexts: TextTable =
 
   editor:
   {
+    networkMeasuring: "Measuring network …",
+    networkSpeed: (speedText: string) => "Network right now: about " + speedText,
+    networkAutomaticResult: (bitrateText: string) => " · Automatic uses " + bitrateText,
+    networkUnsupported: "Measuring the network needs an update of Albedo Companion on the PC.",
+    networkFailed: "Can't measure the network right now. Is the PC on and Albedo Companion running?",
+    networkFallback: (bitrateText: string) => " Until then the stream starts with " + bitrateText + ".",
     edit: "Edit",
     makeDefault: "Make default",
     isDefault: "Is default",

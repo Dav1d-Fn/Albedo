@@ -1,12 +1,13 @@
 import React, { CSSProperties } from "react";
 import { UiText } from "./i18n/UiText";
 import { InputRouter } from "./input/InputRouter";
+import { AutomaticBitrate } from "./model/AutomaticBitrate";
 import { ModeText } from "./model/ModeText";
 import { PcModeMatcher } from "./model/PcModeMatcher";
 import { DefaultSettings } from "./model/DefaultSettings";
 import { DevicePalette } from "./model/DevicePalette";
 import { GameArt } from "./model/GameArt";
-import { AfterStreamAction, ArtKind, BackdropKind, DeviceId, UiLanguage, DeviceProfile, DiscoveredHost, LibraryEntry, PadButton, PcDisplays, PcModeRequest, CompanionUpdateStatus, HomeCache, Settings, StreamMode, SunshineLoginDraft, SteamGridDbKeyCheck, ImageDialogState, ImageDialogRow, RunningHostApp } from "./model/Types";
+import { AfterStreamAction, ArtKind, BackdropKind, DeviceId, UiLanguage, DeviceProfile, DiscoveredHost, LibraryEntry, PadButton, PcDisplays, PcModeRequest, CompanionUpdateStatus, HomeCache, NetworkSpeed, Settings, StreamMode, SunshineLoginDraft, SteamGridDbKeyCheck, ImageDialogState, ImageDialogRow, RunningHostApp } from "./model/Types";
 import { AvailableUpdate, Backend } from "./services/Backend";
 import { CompanionArt } from "./services/CompanionArt";
 import { AfterStreamDialog } from "./views/AfterStreamDialog";
@@ -76,6 +77,10 @@ export interface LauncherState
   toast: ToastContent | null;
   connectSteps: string[];
   connectStep: number;
+  /** The profile the current stream starts with, its bitrate already picked; null until that is known. */
+  launchMode: StreamMode | null;
+  /** Last network measurement; null = none yet in this session. */
+  networkSpeed: NetworkSpeed | null;
   lastLaunchError: string;
   /** Dialog after a normal disconnect: 0 = keep the game running, 1 = quit it on the PC. */
   afterStreamIndex: number;
@@ -174,6 +179,15 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   /** Counts stream starts; B on the connect screen bumps it, so a start already on its way is dropped. */
   private launchAttempt = 0;
 
+  /** The network measurement running right now; only one at a time, or they would slow each other down. */
+  private runningMeasurement: Promise<NetworkSpeed> | null = null;
+
+  /**
+   * The bitrate a profile had when stepping its bitrate row began: going down to "Automatisch" passes
+   * every value to 5, but that value and not 5 is the fixed one to keep. null = not stepping.
+   */
+  private bitrateBeforeStepping: { profileKey: string; bitrateMbps: number } | null = null;
+
   /** The user ended a hanging Moonlight; its "stream-ended" is then no error. */
   private streamAbortRequested = false;
 
@@ -254,6 +268,8 @@ export default class LauncherApp extends React.Component<object, LauncherState>
       toast: null,
       connectSteps: [],
       connectStep: 0,
+      launchMode: null,
+      networkSpeed: null,
       lastLaunchError: "",
       editDevice: "handheld",
       editModeIndex: 0,
@@ -641,12 +657,103 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       const companionUpdate = await this.backend.companionUpdateStatus(host);
       this.setState({ companionOnline: true, companionUpdate });
+      if (this.state.networkSpeed === null)
+      {
+        this.measureNetworkInBackground(host);
+      }
     }
     catch (companionError)
     {
       console.info("companion not reachable", companionError);
       this.setState({ companionOnline: false, companionUpdate: null });
     }
+  }
+
+  // ---------------------------------------------------------------- network speed
+
+  /** Measures how fast the PC reaches this device; joins a measurement that is already running. */
+  private async measureNetwork(host: string): Promise<NetworkSpeed>
+  {
+    while (this.runningMeasurement !== null)
+    {
+      const runningResult = await this.runningMeasurement;
+      if (runningResult.host === host)
+      {
+        return runningResult;
+      }
+    }
+    this.runningMeasurement = this.runMeasurement(host);
+    try
+    {
+      return await this.runningMeasurement;
+    }
+    finally
+    {
+      this.runningMeasurement = null;
+    }
+  }
+
+  /** Never rejects: without a result the stream starts with the fixed bitrate. */
+  private async runMeasurement(host: string): Promise<NetworkSpeed>
+  {
+    this.setState({ networkSpeed: { host, state: "measuring", mbps: 0 } });
+    let networkSpeed: NetworkSpeed;
+    try
+    {
+      networkSpeed = await this.backend.measureNetworkSpeed(host);
+    }
+    catch (measureError)
+    {
+      console.info("network not measured:", measureError);
+      networkSpeed = { host, state: "failed", mbps: 0 };
+    }
+    this.setState({ networkSpeed });
+    return networkSpeed;
+  }
+
+  /** For the editor's display (app start, editor opened); never while a stream starts or runs. */
+  private measureNetworkInBackground(host: string): void
+  {
+    if (this.state.screen !== "connect" && this.state.screen !== "stream")
+    {
+      this.measureNetwork(host);
+    }
+  }
+
+  /** What "Automatisch" gives this profile with the last measurement; null = not measured. */
+  public automaticBitrateFor(mode: StreamMode): number | null
+  {
+    const networkSpeed = this.state.networkSpeed;
+    return networkSpeed?.state === "measured" ? AutomaticBitrate.pick(mode, networkSpeed.mbps) : null;
+  }
+
+  /** "180 Mbit/s": whole numbers, a measurement is never more exact; below 1 it says "1". */
+  private static speedText(mbps: number): string
+  {
+    return ModeText.bitrate(Math.max(1, Math.round(mbps)));
+  }
+
+  /** Line under the bitrate row of the editor; null while no PC is set up. */
+  public networkHint(mode: StreamMode): string | null
+  {
+    const t = UiText.current.editor;
+    const networkSpeed = this.state.networkSpeed;
+    if (this.settings.host === "")
+    {
+      return null;
+    }
+    // null: the editor just opened and still looks for the PC's address.
+    if (networkSpeed === null || networkSpeed.state === "measuring")
+    {
+      return t.networkMeasuring;
+    }
+    if (networkSpeed.state === "measured")
+    {
+      const speedText = t.networkSpeed(LauncherApp.speedText(networkSpeed.mbps));
+      return mode.automaticBitrate ? speedText + t.networkAutomaticResult(ModeText.bitrate(AutomaticBitrate.pick(mode, networkSpeed.mbps))) : speedText;
+    }
+    const problemText = networkSpeed.state === "unsupported" ? t.networkUnsupported : t.networkFailed;
+    return mode.automaticBitrate ? problemText + t.networkFallback(ModeText.bitrate(mode.bitrateMbps)) : problemText;
   }
 
   /** Timer: while the panel says the PC is unreachable, a PC that starts by itself loads the list on its own. */
@@ -1068,7 +1175,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
       kind: this.profile(device).icon,
       eyebrow: UiText.current.toasts.profileOf(this.profile(device).name),
       name: ModeText.label(mode) + " FPS",
-      spec: ModeText.bitrate(mode.bitrateMbps),
+      spec: ModeText.bitrateSetting(mode),
       sub: ModeText.extra(mode),
     });
   }
@@ -1822,6 +1929,52 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
   }
 
+  /** The profile the stream started with (its bitrate picked), else the active one. */
+  public launchedMode(): StreamMode
+  {
+    return this.state.launchMode ?? this.activeMode();
+  }
+
+  /** Measures right when an automatic start begins, so most of it fits into the connect animation. */
+  private async measureForLaunch(launchAttempt: number): Promise<NetworkSpeed | null>
+  {
+    const host = await this.backend.pickHostAddress(this.hostAddresses()).catch(() => null);
+    if (host === null || launchAttempt !== this.launchAttempt)
+    {
+      return null;
+    }
+    return this.measureNetwork(host);
+  }
+
+  /** The profile with the bitrate for this start: picked from the measurement, or fixed without one. */
+  private static launchModeFor(mode: StreamMode, networkSpeed: NetworkSpeed): StreamMode
+  {
+    if (networkSpeed.state !== "measured")
+    {
+      return { ...mode, automaticBitrate: false };
+    }
+    return { ...mode, bitrateMbps: AutomaticBitrate.pick(mode, networkSpeed.mbps) };
+  }
+
+  /** Shows the outcome of the measurement in the connect screen's step list. */
+  private static connectStepsFor(hostName: string, profileName: string, gameName: string, mode: StreamMode, networkSpeed: NetworkSpeed | null): string[]
+  {
+    const t = UiText.current.connect;
+    const steps = [t.connectingTo(hostName)];
+    if (mode.automaticBitrate)
+    {
+      let measureText = t.measuringNetwork;
+      if (networkSpeed !== null)
+      {
+        measureText = networkSpeed.state === "measured" ? t.networkMeasured(LauncherApp.speedText(networkSpeed.mbps)) : t.networkNotMeasured;
+      }
+      steps.push(measureText);
+    }
+    const spec = networkSpeed === null ? ModeText.spec(mode) : ModeText.startedSpec(LauncherApp.launchModeFor(mode, networkSpeed));
+    steps.push(t.applyingProfile(profileName, spec), t.startingMoonlight(gameName));
+    return steps;
+  }
+
   private startStream(gameName: string | undefined = this.selectedGame()): void
   {
     if (gameName === undefined)
@@ -1831,17 +1984,24 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     const device = this.state.device;
     const profile = this.profile(device);
     const mode = this.activeMode(device);
-    const steps =
-    [
-      UiText.current.connect.connectingTo(this.hostDisplayName()),
-      UiText.current.connect.applyingProfile(profile.name, ModeText.spec(mode)),
-      UiText.current.connect.startingMoonlight(gameName),
-    ];
+    const steps = LauncherApp.connectStepsFor(this.hostDisplayName(), profile.name, gameName, mode, null);
 
     this.clearTimers();
     this.launchAttempt += 1;
     const launchAttempt = this.launchAttempt;
-    this.setState({ screen: "connect", connectSteps: steps, connectStep: 0, lastLaunchError: "" });
+    this.setState({ screen: "connect", connectSteps: steps, connectStep: 0, launchMode: null, lastLaunchError: "" });
+    const earlyMeasurement = mode.automaticBitrate ? this.measureForLaunch(launchAttempt) : null;
+    const showMeasurement = (networkSpeed: NetworkSpeed | null) =>
+    {
+      if (networkSpeed !== null && launchAttempt === this.launchAttempt)
+      {
+        this.setState({
+          connectSteps: LauncherApp.connectStepsFor(this.hostDisplayName(), profile.name, gameName, mode, networkSpeed),
+          launchMode: LauncherApp.launchModeFor(mode, networkSpeed),
+        });
+      }
+    };
+    earlyMeasurement?.then(showMeasurement);
     steps.forEach((_, stepIndex) =>
     {
       this.later(() => this.setState({ connectStep: stepIndex + 1 }), LauncherApp.connectStepMilliseconds * (stepIndex + 1));
@@ -1863,10 +2023,36 @@ export default class LauncherApp extends React.Component<object, LauncherState>
           return;
         }
         this.setState({ activeHost: host });
+        let launchMode = mode;
+        if (earlyMeasurement !== null)
+        {
+          let networkSpeed = await earlyMeasurement;
+          if (networkSpeed?.host !== host && launchAttempt === this.launchAttempt)
+          {
+            // The PC answered late or on its other address (home ↔ Tailscale).
+            networkSpeed = await this.measureNetwork(host);
+          }
+          if (networkSpeed === null || launchAttempt !== this.launchAttempt)
+          {
+            return;
+          }
+          launchMode = LauncherApp.launchModeFor(mode, networkSpeed);
+          showMeasurement(networkSpeed);
+        }
+        else if (this.runningMeasurement !== null)
+        {
+          // One from the app start or the editor: over in a moment, it must not run into the stream.
+          await this.runningMeasurement;
+          if (launchAttempt !== this.launchAttempt)
+          {
+            return;
+          }
+        }
+        this.setState({ launchMode });
         // Which monitor the PC streams from; Sunshine's prep command picks it up moments later.
         // Without a companion the PC simply does what it is set up for.
         await this.backend.companionSetStreamDisplay(host, mode.displayTarget).catch((displayError) => console.info("Display target not sent:", displayError));
-        await this.backend.startStream(this.settings, host, gameName, profile, mode);
+        await this.backend.startStream(this.settings, host, gameName, profile, launchMode);
         if (launchAttempt !== this.launchAttempt)
         {
           // B was pressed while Moonlight was starting.
@@ -2218,7 +2404,15 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   {
     const device = this.state.device;
     this.setState({ screen: "editor", editDevice: device, editModeIndex: this.currentModeIndex(device), editSection: "profile", editZone: "modes", editRow: 0, editConfirmDelete: "" });
+    this.bitrateBeforeStepping = null;
     this.loadPcDisplayModes();
+    this.resolveHost().then((host) =>
+    {
+      if (host !== "")
+      {
+        this.measureNetworkInBackground(host);
+      }
+    });
   }
 
   /** The edited profile has a mode the PC's virtual monitor lacks (only its EDID can grow) and no request for it is waiting. */
@@ -2322,6 +2516,10 @@ export default class LauncherApp extends React.Component<object, LauncherState>
       // Renaming: Enter/Escape (A/B) end the text field, nothing else is a launcher button meanwhile.
       (document.activeElement as HTMLInputElement).blur();
       return;
+    }
+    if (button !== "LEFT" && button !== "RIGHT" && button !== "A")
+    {
+      this.bitrateBeforeStepping = null;
     }
     if (button === "L1" || button === "R1")
     {
@@ -2559,8 +2757,23 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     const { editDevice, editModeIndex } = this.state;
     const bumpKey = editDevice + editModeIndex + EditorRows.rows[rowIndex].key;
     const pcDisplays = this.state.pcDisplays;
+    const profileKey = editDevice + "|" + editModeIndex;
+    if (EditorRows.rows[rowIndex].key !== "bitrateMbps")
+    {
+      this.bitrateBeforeStepping = null;
+    }
+    else if (this.bitrateBeforeStepping?.profileKey !== profileKey)
+    {
+      this.bitrateBeforeStepping = { profileKey, bitrateMbps: this.profile(editDevice).modes[editModeIndex].bitrateMbps };
+    }
+    const bitrateBeforeStepping = this.bitrateBeforeStepping;
     this.updateProfile(editDevice, (profile) =>
     {
+      if (value === EditorRows.automaticBitrate && bitrateBeforeStepping !== null)
+      {
+        const withFixedBitrate = EditorRows.apply(rowIndex, profile, editModeIndex, bitrateBeforeStepping.bitrateMbps);
+        return EditorRows.apply(rowIndex, withFixedBitrate, editModeIndex, value);
+      }
       const changed = EditorRows.apply(rowIndex, profile, editModeIndex, value);
       if (EditorRows.rows[rowIndex].key !== "resolution")
       {

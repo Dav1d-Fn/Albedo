@@ -1,4 +1,5 @@
 import { UiText } from "../i18n/UiText";
+import { AutomaticBitrate } from "../model/AutomaticBitrate";
 import { DevicePalette } from "../model/DevicePalette";
 import { ModeText } from "../model/ModeText";
 import { PcModeMatcher } from "../model/PcModeMatcher";
@@ -35,11 +36,14 @@ export class EditorRows
   public static readonly frameRates = [30, 40, 60, 90, 120] as const;
   public static readonly displayTargets: readonly DisplayTarget[] = ["auto", "virtual", "dummy", "main", "none"];
 
+  /** Value of the bitrate row below its smallest number (`StreamMode.automaticBitrate`). */
+  public static readonly automaticBitrate = "automatic";
+
   public static readonly rows: readonly EditorRow[] =
   [
     { key: "resolution", labelKey: "rowResolution", type: "list", scope: "mode", options: EditorRows.resolutions, heading: true },
     { key: "fps", labelKey: "rowFrameRate", type: "list", scope: "mode", options: EditorRows.frameRates },
-    { key: "bitrateMbps", labelKey: "rowBitrate", type: "range", scope: "mode", minimum: 5, maximum: 150, stepSize: 5 },
+    { key: "bitrateMbps", labelKey: "rowBitrate", type: "range", scope: "mode", minimum: AutomaticBitrate.minimumMbps, maximum: AutomaticBitrate.maximumMbps, stepSize: AutomaticBitrate.stepMbps },
     { key: "hdr", labelKey: "rowHdr", type: "bool", scope: "mode" },
     { key: "codec", labelKey: "rowCodec", type: "seg", scope: "mode", options: ["H.264", "HEVC", "AV1"] },
     { key: "displayTarget", labelKey: "rowDisplayTarget", type: "list", scope: "mode", options: EditorRows.displayTargets },
@@ -76,6 +80,10 @@ export class EditorRows
   public static value(rowIndex: number, profile: DeviceProfile, modeIndex: number): unknown
   {
     const row = EditorRows.rows[rowIndex];
+    if (row.key === "bitrateMbps" && profile.modes[modeIndex].automaticBitrate)
+    {
+      return EditorRows.automaticBitrate;
+    }
     if (row.scope === "mode")
     {
       return profile.modes[modeIndex][row.key as keyof StreamMode];
@@ -203,6 +211,15 @@ export class EditorRows
     }
     if (row.type === "range")
     {
+      if (current === EditorRows.automaticBitrate)
+      {
+        // Up from "Automatisch": back to the last fixed value.
+        return direction < 0 ? current : profile.modes[modeIndex].bitrateMbps;
+      }
+      if (direction < 0 && (current as number) <= row.minimum!)
+      {
+        return EditorRows.automaticBitrate;
+      }
       const next = (current as number) + direction * row.stepSize!;
       return Math.max(row.minimum!, Math.min(row.maximum!, next));
     }
@@ -224,6 +241,14 @@ export class EditorRows
       return { ...profile, [row.key]: value };
     }
     const modes = profile.modes.slice();
+    if (row.key === "bitrateMbps")
+    {
+      // "Automatisch" keeps the fixed value next to it.
+      const automaticBitrate = value === EditorRows.automaticBitrate;
+      const bitrateMbps = automaticBitrate ? modes[modeIndex].bitrateMbps : value as number;
+      modes[modeIndex] = { ...modes[modeIndex], bitrateMbps, automaticBitrate };
+      return { ...profile, modes };
+    }
     modes[modeIndex] = { ...modes[modeIndex], [row.key]: value };
     return { ...profile, modes };
   }

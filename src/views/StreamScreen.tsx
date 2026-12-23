@@ -8,9 +8,9 @@ export function StreamScreen(props: { app: LauncherApp })
 {
   const app = props.app;
   const gameName = app.selectedGame() ?? "";
-  const mode = app.activeMode();
+  const mode = app.launchedMode();
   const art = app.artFor(gameName);
-  const pills = [ModeText.prettyResolution(mode.resolution), mode.fps + " FPS", ModeText.bitrate(mode.bitrateMbps), mode.codec, mode.hdr ? "HDR" : "SDR"];
+  const pills = [ModeText.prettyResolution(mode.resolution), mode.fps + " FPS", ModeText.startedBitrate(mode), mode.codec, mode.hdr ? "HDR" : "SDR"];
 
   return (
     <div className="screen" style={{ background: "#000" }}>
