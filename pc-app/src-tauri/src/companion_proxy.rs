@@ -24,6 +24,11 @@ impl CompanionProxy
         COMPANION_PORT.store(port, Ordering::Relaxed);
     }
 
+    pub fn port() -> u16
+    {
+        COMPANION_PORT.load(Ordering::Relaxed)
+    }
+
     pub fn new() -> Result<Self, String>
     {
         let http_client = Client::builder()
@@ -31,7 +36,7 @@ impl CompanionProxy
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|error| error.to_string())?;
-        let base_url_text = format!("http://127.0.0.1:{}/", COMPANION_PORT.load(Ordering::Relaxed));
+        let base_url_text = format!("http://127.0.0.1:{}/", Self::port());
         let base_url = Url::parse(&base_url_text).map_err(|error| error.to_string())?;
         Ok(Self {
             http_client,
@@ -137,7 +142,7 @@ impl CompanionProxy
 
     fn not_running_message() -> String
     {
-        let port = COMPANION_PORT.load(Ordering::Relaxed);
+        let port = Self::port();
         UiLanguage::pick(
             &format!("PC-Helfer antwortet nicht (Port {} belegt?)", port),
             &format!("PC companion does not answer (port {} taken?)", port),

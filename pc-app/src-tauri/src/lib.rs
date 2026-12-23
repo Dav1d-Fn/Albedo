@@ -56,6 +56,13 @@ fn save_language_setting(language: String) -> Result<(), String>
     LanguageSettingFile::save(&language)
 }
 
+/// Port of the companion API from config.json; the webview loads pictures straight from it.
+#[tauri::command]
+fn companion_port() -> u16
+{
+    CompanionProxy::port()
+}
+
 /// Any companion endpoint, e.g. ("GET", "api/library", None). The frontend knows the API.
 #[tauri::command]
 async fn companion(method: String, path: String, body: Option<Value>) -> Result<Value, String>
@@ -218,6 +225,7 @@ pub fn run()
             set_language,
             load_language_setting,
             save_language_setting,
+            companion_port,
             companion,
             upload_art,
             search_art,
