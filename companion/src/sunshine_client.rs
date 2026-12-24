@@ -62,6 +62,13 @@ impl SunshineClient
         self.request("DELETE", &format!("/api/apps/{}", app_index), None).map(|_| ())
     }
 
+    /// Ends the running app like "Quit session" in Moonlight: also runs the undo commands, so the
+    /// monitors go back. Fine when nothing runs.
+    pub fn close_running_app(&self) -> Result<(), String>
+    {
+        self.request("POST", "/api/apps/close", Some("{}")).map(|_| ())
+    }
+
     /// Devices paired with Sunshine (Moonlight clients) as (uuid, name).
     pub fn paired_clients(&self) -> Result<Vec<(String, String)>, String>
     {

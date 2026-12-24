@@ -178,6 +178,7 @@ impl ApiServer
             (Method::Post, "/api/display-test") => Self::read_body(request).and_then(|body| self.start_display_test(&body)),
             (Method::Post, "/api/stream-display") => Self::read_body(request).and_then(|body| Self::set_stream_display(&body)),
             (Method::Post, "/api/apps") => Self::read_body(request).and_then(|body| self.add_app(&body)),
+            (Method::Post, "/api/apps/close") => self.close_running_app(),
             (Method::Delete, "/api/apps") => Self::read_body(request).and_then(|body| self.delete_app(&body)),
             (Method::Put, "/api/sunshine-login") => Self::read_body(request).and_then(|body| self.set_sunshine_login(&body)),
             (Method::Put, "/api/group") => Self::read_body(request).and_then(|body| Self::set_group(&body)),
@@ -610,6 +611,14 @@ impl ApiServer
         let app_name = body["name"].as_str().ok_or_else(|| (400, RequestLanguage::pick("Feld „name“ fehlt", "Field \"name\" missing")))?;
         SunshineClient::new(self.config.clone()).delete_app(app_name).map_err(|message| (502, message))?;
         eprintln!("Entfernt: {}", app_name);
+        Ok((204, Vec::new(), "application/json"))
+    }
+
+    /// No body: ends whatever Sunshine runs. For Android, where Moonlight lets no other app quit.
+    fn close_running_app(&self) -> Result<ApiAnswer, (u16, String)>
+    {
+        SunshineClient::new(self.config.clone()).close_running_app().map_err(|message| (502, message))?;
+        eprintln!("Laufende App beendet");
         Ok((204, Vec::new(), "application/json"))
     }
 

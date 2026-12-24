@@ -67,6 +67,12 @@ network, Tailscale, loopback).
 `version` answers. `409` when there is nothing to install, `501` without self-update
 (`--headless`).
 
+### `POST /api/apps/close`
+
+No body. Ends whatever Sunshine runs, including the undo steps (the monitors go back). For the Android
+app, because Moonlight for Android lets no other app quit a session. `204`, also when nothing runs;
+`502` when Sunshine refuses or has no login stored.
+
 ### `PUT /api/update-channel`
 
 `{ "beta": true }` switches this program's update channel to Beta, `false` back to Release (stored in
