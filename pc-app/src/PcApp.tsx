@@ -172,11 +172,18 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
   public componentDidMount(): void
   {
     void Companion.setLanguage(UiText.language).then(() => this.reloadAll());
-    void Companion.loadBetaUpdates().then((betaUpdates) => this.setState({ betaUpdates }));
+    // The Deck can switch the update channel too: show its value when the window comes back.
+    window.addEventListener("focus", this.reloadUpdateOnFocus);
   }
+
+  private readonly reloadUpdateOnFocus = (): void =>
+  {
+    void this.reloadUpdate();
+  };
 
   public componentWillUnmount(): void
   {
+    window.removeEventListener("focus", this.reloadUpdateOnFocus);
     window.clearInterval(this.pairingPollTimer);
     window.clearTimeout(this.toastTimer);
     window.clearTimeout(this.keyCheckTimer);
@@ -226,7 +233,7 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
     try
     {
       const update = await Companion.updateStatus();
-      this.setState({ update });
+      this.setState({ update, betaUpdates: update.betaUpdates });
       if (update.state === "downloading" || update.state === "installing" || update.state === "postponed")
       {
         this.updatePollTimer = window.setTimeout(() => void this.reloadUpdate(), 1000);
@@ -918,9 +925,8 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
     }
     try
     {
-      await Companion.saveBetaUpdates(betaUpdates);
-      this.setState({ betaUpdates });
-      await this.reloadUpdate();
+      const update = await Companion.setBetaUpdates(betaUpdates);
+      this.setState({ update, betaUpdates: update.betaUpdates });
       // The check asks GitHub in the background; its answer is there a moment later.
       window.setTimeout(() => void this.reloadUpdate(), PcApp.CHANNEL_CHECK_MILLISECONDS);
     }

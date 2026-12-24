@@ -26,12 +26,11 @@ use std::sync::Arc;
 use percent_encoding::percent_decode_str;
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 use albedo_companion_core::{CompanionService, ProcessQuitter, StaleLayoutRecovery, StreamDisplaySwitcher};
 use art_search::ArtSearch;
 use art_search_result::ArtSearchResult;
-use beta_setting_file::BetaSettingFile;
 use companion_proxy::CompanionProxy;
 use companion_updater::CompanionUpdater;
 use host_environment::HostEnvironment;
@@ -58,22 +57,6 @@ fn load_language_setting() -> String
 fn save_language_setting(language: String) -> Result<(), String>
 {
     LanguageSettingFile::save(&language)
-}
-
-/// Whether this app also updates to beta releases.
-#[tauri::command]
-fn load_beta_updates() -> bool
-{
-    BetaSettingFile::load()
-}
-
-/// Stores the update channel and checks it right away.
-#[tauri::command]
-fn save_beta_updates(updater: State<'_, Arc<CompanionUpdater>>, beta: bool) -> Result<(), String>
-{
-    BetaSettingFile::save(beta)?;
-    updater.channel_changed();
-    Ok(())
 }
 
 /// Any companion endpoint, e.g. ("GET", "api/library", None). The frontend knows the API.
@@ -238,8 +221,6 @@ pub fn run()
             set_language,
             load_language_setting,
             save_language_setting,
-            load_beta_updates,
-            save_beta_updates,
             companion,
             upload_art,
             search_art,

@@ -3139,7 +3139,7 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   // ---------------------------------------------------------------- connection and pairing
 
   /** Rows on the right side of the connection screen. */
-  public static readonly connectionRows = ["pair", "addresses", "moonlight", "afterStream", "streamSummary", "backdrop", "steamGridDb", "companion", "language", "updateChannel"] as const;
+  public static readonly connectionRows = ["pair", "addresses", "moonlight", "afterStream", "streamSummary", "backdrop", "steamGridDb", "companion", "companionChannel", "language", "updateChannel"] as const;
 
   public openConnection(): void
   {
@@ -3534,6 +3534,10 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     {
       this.installCompanionUpdate();
     }
+    else if (row === "companionChannel")
+    {
+      this.setCompanionBetaUpdates(!this.state.companionUpdate?.betaUpdates);
+    }
   }
 
   // ---------------------------------------------------------------- companion self-update
@@ -3542,6 +3546,11 @@ export default class LauncherApp extends React.Component<object, LauncherState>
   public static readonly companionApiVersion = 1;
 
   public static readonly companionRowIndex = LauncherApp.connectionRows.indexOf("companion");
+
+  public static readonly companionChannelRowIndex = LauncherApp.connectionRows.indexOf("companionChannel");
+
+  /** How often (once a second) the Deck looks for the new channel's offer after a switch. */
+  private static readonly companionChannelChecks = 8;
 
   /** How long the Deck waits for the updated companion to answer again. */
   private static readonly companionUpdateTimeoutSeconds = 180;
@@ -3618,6 +3627,39 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     }
     this.setState({ companionUpdating: false });
     this.showError(t.companionUpdate.failedTitle, t.companionUpdate.timeout);
+  }
+
+  /** Switches the companion's own update channel, then waits a moment for what that channel offers. */
+  public async setCompanionBetaUpdates(betaUpdates: boolean): Promise<void>
+  {
+    const before = this.state.companionUpdate;
+    if (before === null || before.betaUpdates === undefined || before.betaUpdates === betaUpdates || this.state.companionUpdating)
+    {
+      return;
+    }
+    const host = this.connectedHost();
+    try
+    {
+      const companionUpdate = await this.backend.companionSetUpdateChannel(host, betaUpdates);
+      this.setState({ companionUpdate });
+    }
+    catch (switchError)
+    {
+      this.showError(UiText.current.companionUpdate.channelFailedTitle, String(switchError));
+      return;
+    }
+
+    for (let checkIndex = 0; checkIndex < LauncherApp.companionChannelChecks; checkIndex++)
+    {
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+      const current = this.state.companionUpdate;
+      // Done, installing, or switched again (that switch has its own loop).
+      if (!this.mounted || current === null || current.available !== null || current.betaUpdates !== betaUpdates || this.state.companionUpdating || host !== this.connectedHost())
+      {
+        return;
+      }
+      await this.checkCompanion(host);
+    }
   }
 
   // ---------------------------------------------------------------- self-update

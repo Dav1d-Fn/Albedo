@@ -31,7 +31,8 @@ function companionStateLabel(companionOnline: boolean | null, companionUpdate: C
   }
   if (companionUpdate.available !== null)
   {
-    return t.companionUpdate.available(companionUpdate.available.version);
+    const { version, goesBack } = companionUpdate.available;
+    return goesBack ? t.companionUpdate.goBack(version) : t.companionUpdate.available(version);
   }
   return companionUpdate.state === "unsupported" ? "" : t.companionUpdate.upToDate;
 }
@@ -279,13 +280,27 @@ export function ConnectionScreen(props: { app: LauncherApp })
               {companionUpdate?.available && !state.companionUpdating && companionUpdate.state !== "postponed" && (
                 <button className="btn primary sm" onClick={() => app.installCompanionUpdate()}>
                   <span className="glyph sm">A</span>
-                  {t.companionUpdate.install}
+                  {companionUpdate.available.goesBack ? t.update.goBackInstall : t.companionUpdate.install}
                 </button>
               )}
               {state.companionUpdating && <span className="spin" />}
             </div>
           </div>
           {companionNote !== "" && <div className={"dnote" + (compatibility !== "ok" || companionUpdate?.state === "failed" ? " keystatus invalid" : "")} style={{ paddingLeft: 20 }}>{companionNote}</div>}
+
+          <div className={"row" + rowFocus(LauncherApp.companionChannelRowIndex)} ref={rowScroll(LauncherApp.companionChannelRowIndex)}>
+            <button className="rlabel" onClick={() => app.activateConnectionRow(LauncherApp.companionChannelRowIndex)}>{t.update.channel}</button>
+            <div className="ctrl">
+              {companionUpdate?.betaUpdates === undefined ? (
+                <span className="cstate">{companionUpdate === null ? companionStateText : t.companionUpdate.channelNeedsUpdate}</span>
+              ) : (
+                <div className="seg">
+                  <button className={"segb" + (companionUpdate.betaUpdates ? "" : " on")} onClick={() => app.setCompanionBetaUpdates(false)}>{t.update.channelRelease}</button>
+                  <button className={"segb" + (companionUpdate.betaUpdates ? " on" : "")} onClick={() => app.setCompanionBetaUpdates(true)}>{t.update.channelBeta}</button>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="rhead clabel">{t.connection.language}</div>
           <div className={"row" + rowFocus(LauncherApp.languageRowIndex)} ref={rowScroll(LauncherApp.languageRowIndex)}>

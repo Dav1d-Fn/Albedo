@@ -39,9 +39,12 @@ release at start and every 6 hours, see the README's self-update section):
   "state": "available",
   "available": { "version": "0.2.0", "notes": "Albedo v0.2.0", "goesBack": false },
   "progress": null,
-  "message": ""
+  "message": "",
+  "betaUpdates": false
 }
 ```
+
+`betaUpdates`: the update channel, true = Beta; missing with `--headless` and in older companions.
 
 `state`: `idle` (up to date), `available`, `postponed` (install requested while Sunshine runs a
 game; starts by itself once `currentgame` is 0), `downloading` (`progress`: `{ "downloaded", "total" }`
@@ -63,6 +66,14 @@ network, Tailscale, loopback).
 `202` with the status above; poll `GET /api/update` until it fails to answer, then until a new
 `version` answers. `409` when there is nothing to install, `501` without self-update
 (`--headless`).
+
+### `PUT /api/update-channel`
+
+`{ "beta": true }` switches this program's update channel to Beta, `false` back to Release (stored in
+`~/.config/albedo-companion/update-channel`). It only picks one of the project's two channels and
+installs nothing. `200` with the status above; the new channel is checked in the background, so poll
+`GET /api/update` for its offer. `400` without `beta`, `409` while an install runs or waits for a
+game to end, `501` without self-update (`--headless`).
 
 ### `GET /api/library`
 

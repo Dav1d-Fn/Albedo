@@ -264,6 +264,12 @@ async fn companion_install_update(host: String) -> Result<serde_json::Value, Str
 }
 
 #[tauri::command]
+async fn companion_set_update_channel(host: String, beta: bool) -> Result<serde_json::Value, String>
+{
+    CompanionClient::for_host(&host)?.set_update_channel(beta).await
+}
+
+#[tauri::command]
 async fn companion_art_version(host: String) -> Result<u64, String>
 {
     CompanionClient::for_host(&host)?.art_version().await
@@ -487,6 +493,7 @@ pub fn run()
             companion_display_mode_request,
             companion_update_status,
             companion_install_update,
+            companion_set_update_channel,
             check_for_update,
             install_update
         ])

@@ -231,8 +231,9 @@ Releases are signed, and both apps only install releases signed with the project
   at its path (`~/Applications/Albedo-Companion-x86_64.AppImage`, which the Sunshine undo steps
   call) and restarts it in the tray. While Sunshine runs a game, the install waits until it is
   closed. Nothing installs on its own: you click it in one of those places.
-- **Update channel:** *Release* (default) or *Beta*, on the Deck under **Connection → Updates**, on the
-  PC in the companion's settings, each for its own app. *Beta* also offers pre-releases, and the
+- **Update channel:** *Release* (default) or *Beta*, one switch per app: Albedo's on the
+  Deck under **Connection → Updates**, the companion's on the Deck under **Connection → PC companion**
+  or on the PC in its settings. *Beta* also offers pre-releases, and the
   finished release once it is out. Switching back
   to *Release* offers to install the latest finished version again.
 - Deck and companion compare an API version; when they don't fit, the Deck says which one to

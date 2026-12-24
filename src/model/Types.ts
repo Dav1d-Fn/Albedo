@@ -238,9 +238,12 @@ export interface CompanionUpdateStatus
   /** Goes up only for breaking API changes; compared with LauncherApp.companionApiVersion. */
   apiVersion: number;
   state: "idle" | "available" | "postponed" | "downloading" | "installing" | "restarting" | "failed" | "unsupported";
-  available: { version: string; notes: string } | null;
+  /** `goesBack`: an older release, offered to leave the installed beta. */
+  available: { version: string; notes: string; goesBack?: boolean } | null;
   progress: { downloaded: number; total: number | null } | null;
   message: string;
+  /** Update channel of the companion; missing when it is too old to be switched from here. */
+  betaUpdates?: boolean;
 }
 
 /** Outcome of "add this mode to the PC" (companion `GET /api/display-modes/request`). */

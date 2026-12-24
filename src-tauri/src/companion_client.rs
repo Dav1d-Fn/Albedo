@@ -285,6 +285,13 @@ impl CompanionClient
         response.json().await.map_err(|error| error.to_string())
     }
 
+    /// Switches the companion's own update channel (`PUT /api/update-channel`); answers with its update status.
+    pub async fn set_update_channel(&self, beta: bool) -> Result<Value, String>
+    {
+        let request = self.http_client.put(self.url(&["api", "update-channel"])).json(&json!({ "beta": beta }));
+        self.send(request).await?.json().await.map_err(|error| error.to_string())
+    }
+
     /// Goes up whenever a picture of any entry was set or reset.
     pub async fn art_version(&self) -> Result<u64, String>
     {

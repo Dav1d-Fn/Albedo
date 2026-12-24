@@ -113,7 +113,7 @@ impl CompanionUpdater
     }
 
     /// After a switch of the channel: forgets the other channel's offer and checks again.
-    pub fn channel_changed(&self)
+    fn channel_changed(&self)
     {
         {
             let mut state = self.lock();
@@ -299,6 +299,7 @@ impl SelfUpdate for CompanionUpdater
             "available": state.available.as_ref().map(|(version, notes)| json!({ "version": version, "notes": notes, "goesBack": self.goes_back(version) })),
             "progress": if busy { json!({ "downloaded": state.downloaded_bytes, "total": state.total_bytes }) } else { Value::Null },
             "message": state.message,
+            "betaUpdates": BetaSettingFile::load(),
         })
     }
 
@@ -327,6 +328,20 @@ impl SelfUpdate for CompanionUpdater
             state.message.clear();
         }
         let _ = self.wake_sender.send(());
+        Ok(())
+    }
+
+    fn set_beta_updates(&self, beta: bool) -> Result<(), String>
+    {
+        if self.lock().install_requested
+        {
+            return Err(UiLanguage::pick(
+                "Ein Update wird gerade installiert oder wartet auf das Spielende",
+                "An update is being installed or waits for the game to end",
+            ));
+        }
+        BetaSettingFile::save(beta)?;
+        self.channel_changed();
         Ok(())
     }
 }

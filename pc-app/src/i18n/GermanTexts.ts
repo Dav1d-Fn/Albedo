@@ -255,7 +255,7 @@ export const germanTexts =
     updateChannel: "Update-Kanal",
     channelRelease: "Release",
     channelBeta: "Beta",
-    channelHelp: "Beta bringt neue Versionen früher, zum Testen. Zurück auf Release bietet links unten wieder die letzte fertige Version an. Albedo auf dem Deck hat seinen eigenen Schalter.",
+    channelHelp: "Beta bringt neue Versionen früher, zum Testen. Zurück auf Release bietet links unten wieder die letzte fertige Version an. Lässt sich auch in Albedo auf dem Deck umstellen.",
     system: "System",
     gridDbKey: "SteamGridDB-Schlüssel (optional)",
     gridDbPlaceholder: "Für mehr Bilder in der Bildersuche",

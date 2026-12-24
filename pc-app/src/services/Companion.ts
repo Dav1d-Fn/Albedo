@@ -52,23 +52,10 @@ export class Companion
     }
   }
 
-  /** Whether this app also updates to beta releases; in a plain browser (npm run dev) always false. */
-  public static async loadBetaUpdates(): Promise<boolean>
+  /** Stores the update channel (shared with the Deck's switch); the app then checks it right away. */
+  public static setBetaUpdates(beta: boolean): Promise<UpdateStatus>
   {
-    if ("__TAURI_INTERNALS__" in window)
-    {
-      return invoke<boolean>("load_beta_updates");
-    }
-    return false;
-  }
-
-  /** Stores the update channel; the app then checks it right away. */
-  public static async saveBetaUpdates(beta: boolean): Promise<void>
-  {
-    if ("__TAURI_INTERNALS__" in window)
-    {
-      await invoke("save_beta_updates", { beta });
-    }
+    return Companion.request<UpdateStatus>("PUT", "api/update-channel", { beta });
   }
 
   public static health(): Promise<Health>

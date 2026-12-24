@@ -101,6 +101,7 @@ impl ApiServer
             (Method::Get, "/api/library") => Ok(self.library()),
             (Method::Get, "/api/update") => Ok(self.update_status(200)),
             (Method::Post, "/api/update") => self.install_update(),
+            (Method::Put, "/api/update-channel") => Self::read_body(request).and_then(|body| self.set_update_channel(&body)),
             (Method::Get, cover_path) if cover_path.starts_with("/api/cover/") =>
             {
                 let entry_id = percent_decode_str(&cover_path["/api/cover/".len()..]).decode_utf8_lossy().to_string();
@@ -219,6 +220,17 @@ impl ApiServer
         self_update.request_install().map_err(|message| (409, message))?;
         eprintln!("Companion-Update angefordert");
         Ok(self.update_status(202))
+    }
+
+    /// Body { "beta": bool }: which of the project's own two channels the updater reads, never a URL.
+    /// Answers with the update status; the check of the new channel runs in the background.
+    fn set_update_channel(&self, body: &Value) -> Result<ApiAnswer, (u16, String)>
+    {
+        let beta = body["beta"].as_bool().ok_or_else(|| (400, RequestLanguage::pick("beta fehlt (true oder false)", "beta missing (true or false)")))?;
+        let self_update = self.self_update.as_ref().ok_or_else(|| (501, RequestLanguage::pick("Ohne Fenster (--headless) kein Selbst-Update", "No self-update without a window (--headless)")))?;
+        self_update.set_beta_updates(beta).map_err(|message| (409, message))?;
+        eprintln!("Update-Kanal: {}", if beta { "Beta" } else { "Release" });
+        Ok(self.update_status(200))
     }
 
     fn library(&self) -> ApiAnswer
@@ -788,5 +800,63 @@ impl ApiServer
     fn error(status_code: u16, message: &str) -> ApiAnswer
     {
         Self::json(status_code, json!({ "error": message }))
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::{json, Value};
+
+    use super::ApiServer;
+    use crate::companion_config::CompanionConfig;
+    use crate::self_update::SelfUpdate;
+
+    struct FakeUpdater
+    {
+        beta: Mutex<bool>,
+    }
+
+    impl SelfUpdate for FakeUpdater
+    {
+        fn status(&self) -> Value
+        {
+            json!({ "betaUpdates": *self.beta.lock().unwrap() })
+        }
+
+        fn request_install(&self) -> Result<(), String>
+        {
+            Ok(())
+        }
+
+        fn set_beta_updates(&self, beta: bool) -> Result<(), String>
+        {
+            *self.beta.lock().unwrap() = beta;
+            Ok(())
+        }
+    }
+
+    fn empty_config() -> CompanionConfig
+    {
+        serde_json::from_value(json!({ "port": 0, "sunshineUrl": "", "sunshineUser": "", "sunshinePassword": "" })).unwrap()
+    }
+
+    #[test]
+    fn switches_the_update_channel_only_with_a_bool()
+    {
+        let updater = Arc::new(FakeUpdater { beta: Mutex::new(false) });
+        let server = ApiServer::new(empty_config(), Some(updater.clone()));
+
+        assert_eq!(server.set_update_channel(&json!({ "beta": "https://example.org" })).err().unwrap().0, 400);
+        assert!(!*updater.beta.lock().unwrap());
+
+        let (status_code, body, _) = server.set_update_channel(&json!({ "beta": true })).ok().unwrap();
+        assert_eq!(status_code, 200);
+        assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["betaUpdates"], json!(true));
+
+        let headless = ApiServer::new(empty_config(), None);
+        assert_eq!(headless.set_update_channel(&json!({ "beta": true })).err().unwrap().0, 501);
     }
 }

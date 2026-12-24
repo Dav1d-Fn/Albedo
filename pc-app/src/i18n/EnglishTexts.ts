@@ -257,7 +257,7 @@ export const englishTexts: TextTable =
     updateChannel: "Update channel",
     channelRelease: "Release",
     channelBeta: "Beta",
-    channelHelp: "Beta brings new versions earlier, for testing. Back on Release, the latest finished version is offered at the bottom left. Albedo on the Deck has its own switch.",
+    channelHelp: "Beta brings new versions earlier, for testing. Back on Release, the latest finished version is offered at the bottom left. Can also be switched in Albedo on the Deck.",
     system: "System",
     gridDbKey: "SteamGridDB key (optional)",
     gridDbPlaceholder: "For more pictures in the picture search",

@@ -32,6 +32,8 @@ export interface UpdateStatus
   available: { version: string; notes: string; goesBack: boolean } | null;
   progress: { downloaded: number; total: number | null } | null;
   message: string;
+  /** Update channel: true also offers beta releases. */
+  betaUpdates: boolean;
 }
 
 export interface Health

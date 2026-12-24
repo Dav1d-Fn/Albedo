@@ -230,6 +230,12 @@ export class Backend
     return invoke<CompanionUpdateStatus>("companion_install_update", { host });
   }
 
+  /** Switches the companion's update channel; its check of the new channel runs in the background. */
+  public companionSetUpdateChannel(host: string, beta: boolean): Promise<CompanionUpdateStatus>
+  {
+    return invoke<CompanionUpdateStatus>("companion_set_update_channel", { host, beta });
+  }
+
   /** Goes up whenever a picture was set or reset on the PC. */
   public companionArtVersion(host: string): Promise<number>
   {

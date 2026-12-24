@@ -162,6 +162,8 @@ export class BrowserMock
       available: urlParameters.has("companionUpdate") ? { version: "0.2.0", notes: "" } : null,
       progress: null,
       message: "",
+      // "?companionNoChannel": a companion from before the channel switch.
+      betaUpdates: urlParameters.has("companionNoChannel") ? undefined : false,
     };
     let companionRestartingUntil = 0;
     // Like a fresh companion: no Sunshine login until the launcher hands one over.
@@ -278,6 +280,14 @@ export class BrowserMock
             companionRestartingUntil = Date.now() + 4000;
             companionUpdate = { ...companionUpdate, version: "0.2.0", state: "idle", available: null, progress: null };
           }, 4000);
+          return companionUpdate;
+        case "companion_set_update_channel":
+          // Beta offers 0.3.0-beta.1 after 2 s, Release nothing.
+          companionUpdate = { ...companionUpdate, betaUpdates: args.beta as boolean, state: "idle", available: null };
+          if (args.beta)
+          {
+            window.setTimeout(() => { companionUpdate = { ...companionUpdate, state: "available", available: { version: "0.3.0-beta.1", notes: "" } }; }, 2000);
+          }
           return companionUpdate;
         case "companion_art_version":
           if (urlParameters.has("companionOffline"))
