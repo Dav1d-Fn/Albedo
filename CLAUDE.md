@@ -21,6 +21,7 @@ Design source: Claude design canvas https://claude.ai/artifact/UpFs3Nat5Q983TyyA
   - `display_detector.rs` – external screen connected? (`/sys/class/drm/*/status`)
   - `host_discovery.rs` – finds Sunshine PCs via mDNS (`_nvstream._tcp`)
   - `host_address_picker.rs` – first reachable PC address (home IP before Tailscale, settings `host` + `extraHostAddresses`); every call uses the address it picked
+  - `network_speed_test.rs` – measures the network for the automatic bitrate: about 1.3 s of test data from the companion (`GET /api/speed-test`), 2.5 s at most, never during a stream
   - `wake_on_lan.rs` – PC MAC from the Deck's ARP table (settings `hostMac`), magic packet (broadcast, home network only); see `docs/wake-on-lan.md`
   - `moonlight_pairing.rs` – `moonlight pair <host> --pin <pin>`
   - `moonlight_app_quit.rs` – `moonlight quit <host>`, ends the game still running on the PC after a disconnect
@@ -51,6 +52,7 @@ Design source: Claude design canvas https://claude.ai/artifact/UpFs3Nat5Q983TyyA
 - `src/` – frontend
   - `LauncherApp.tsx` – root class component, owns all state and the button logic
   - `model/` – settings types, defaults, text formatting, placeholder cover art
+  - `model/AutomaticBitrate.ts` – bitrate for "Automatisch" (`StreamMode.automaticBitrate`, left of 5 Mbit/s): half the measured speed, capped per resolution/FPS/HDR/codec; `bitrateMbps` stays as fallback
   - `i18n/` – `UiText` (language in use, settings `language`, "" = system) and the text tables `GermanTexts`/`EnglishTexts`
   - `services/Backend.ts` – every `invoke`/`listen` call
   - `input/InputRouter.ts` – keyboard + `pad-button` events → launcher buttons
@@ -75,6 +77,7 @@ virtual monitor (companion `/api/display-modes`, FPS per resolution), else fixed
 - `npm run dev` – UI only in a browser with fake data (`src/dev/BrowserMock.ts`; a settings.json put into localStorage `mockSettings` is loaded instead of defaults)
 - `cd src-tauri && cargo test` – Rust tests (`-- --ignored` also runs the LAN discovery test)
 - `npx tsc --noEmit` – type check
+- `npm test` – tests of the TypeScript model (`tests/`, Node's test runner)
 - Heavy builds with `nice -n 19` and few jobs (`-j 4`), David often plays on the same PC.
 
 ## Code style (David)

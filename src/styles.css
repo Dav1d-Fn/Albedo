@@ -216,6 +216,7 @@ body { cursor: default; user-select: none; }
 .valinput { width: 132px; height: 34px; padding: 0 6px; border-radius: 9px; border: 1.5px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 16px; outline: none; user-select: text; }
 .valinput:focus { border-color: var(--acc); background: rgba(0,0,0,.35); }
 .valinput.off { color: #FDE68A; }
+.nethint { flex: none; margin: 6px 12px 6px 20px; color: rgba(245,245,247,.62); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .pchint { flex: none; margin: 2px 12px 4px 20px; padding: 10px 14px; border-radius: 12px; background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.35); color: #FDE68A; font-size: 14px; line-height: 1.35; }
 .pchint .pcrequest { margin-top: 6px; color: #fff; font-weight: 600; }
 .pchint .pcrequest:first-child { margin-top: 0; }

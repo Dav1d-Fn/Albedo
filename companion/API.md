@@ -243,6 +243,14 @@ starts next (the Deck profile's *Screen on the PC*), sent right before Moonlight
 isn't set up for, `defaultTarget` applies, so Sunshine apps and other clients work as before.
 `400` for an unknown target.
 
+### `GET /api/speed-test`
+
+128 MB of random bytes (`application/octet-stream`, with `Content-Length`) for measuring the
+network from the PC to the Deck. The client hangs up once it has measured long enough, normally
+after about a second. The amount is fixed, nothing in the request changes it. Tests run beside the
+other requests, so they don't hold up `POST /api/stream-display`; `429` while three are running.
+Companions from before this endpoint answer 404, the Deck then keeps the profile's fixed bitrate.
+
 ### `POST /api/display-modes`
 
 Body `{ "width": 2560, "height": 1600, "refreshRate": 90 }`: adds the mode to the virtual

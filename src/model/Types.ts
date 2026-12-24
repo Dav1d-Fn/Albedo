@@ -47,11 +47,24 @@ export interface StreamMode
   /** "WIDTHxHEIGHT", e.g. "2560x1440". */
   resolution: string;
   fps: number;
+  /** The fixed bitrate; with `automaticBitrate` the last fixed one, used when the network can't be measured. */
   bitrateMbps: number;
+  /** "Automatisch": measured and picked at every stream start (`AutomaticBitrate`). Missing = fixed. */
+  automaticBitrate?: boolean;
   hdr: boolean;
   codec: VideoCodec;
   /** Missing in older settings files, filled with "auto" when they load. */
   displayTarget: DisplayTarget;
+}
+
+/** Network speed from the PC to this device, measured over the address the stream uses. */
+export interface NetworkSpeed
+{
+  host: string;
+  /** "unsupported" = the companion on the PC is too old for the test, "failed" = no answer in time. */
+  state: "measuring" | "measured" | "unsupported" | "failed";
+  /** Only meaningful with "measured". */
+  mbps: number;
 }
 
 export interface DeviceProfile

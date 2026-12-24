@@ -38,6 +38,7 @@ mod process_quitter;
 mod request_language;
 mod self_update;
 mod shortcut_name_cleaner;
+mod speed_test;
 mod prism_source;
 mod steam_grid_db_client;
 mod steam_shortcut_source;

@@ -241,6 +241,7 @@ export class BrowserMock
           // "?hang": Moonlight never ends by itself, like one waiting for a PC that does not answer.
           streamRunning = true;
           runningGame = (args.command as { appName: string }).appName;
+          console.info("[mock] start stream", JSON.stringify(args.command));
           if (!hang)
           {
             window.setTimeout(() => BrowserMock.endStream(0), 3000);
@@ -342,6 +343,18 @@ export class BrowserMock
         case "companion_set_stream_display":
           console.info("[mock] stream display", args.target);
           return null;
+        case "measure_network_speed":
+          // "?speed=60": that many Mbit/s, "?oldCompanion": no speed test there yet, "?speedFails": no answer in time.
+          console.info("[mock] measure network", args.host);
+          if (offline || urlParameters.has("speedFails") || urlParameters.has("companionOffline"))
+          {
+            return new Promise((_resolve, reject) => window.setTimeout(() => reject("timeout"), 2500));
+          }
+          if (urlParameters.has("oldCompanion"))
+          {
+            return { state: "unsupported" };
+          }
+          return new Promise((resolve) => window.setTimeout(() => resolve({ state: "measured", mbps: Number(urlParameters.get("speed") ?? 180) }), 1400));
         case "companion_library":
           // `?companionOffline` in the dev URL: as if the companion were not running on the PC.
           if (new URLSearchParams(window.location.search).has("companionOffline"))

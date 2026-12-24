@@ -107,7 +107,7 @@ always see which settings are active.
 
 Every **device** (Handheld, TV, … add as many as you like) has its own **device settings** (name,
 colour, symbol, audio Stereo / 5.1 / 7.1, when it becomes active) and a list of **profiles**:
-resolution, FPS, bitrate, codec (H.264 / HEVC / AV1) and HDR.
+resolution, FPS, bitrate (fixed or automatic from the measured network), codec (H.264 / HEVC / AV1) and HDR.
 
 - **X** switches the device, **L1 / R1** the profile.
 - **Y** on a game's detail page remembers the profile for *that game on that device*, e.g. 40 FPS

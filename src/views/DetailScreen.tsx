@@ -52,7 +52,7 @@ export function DetailScreen(props: { app: LauncherApp })
                 [
                   { label: t.detail.resolution, value: ModeText.prettyResolution(mode.resolution) },
                   { label: t.detail.frameRate, value: mode.fps + " FPS" },
-                  { label: t.detail.bitrate, value: ModeText.bitrate(mode.bitrateMbps) },
+                  { label: t.detail.bitrate, value: ModeText.bitrateSetting(mode) },
                   { label: "Codec", value: mode.codec },
                   { label: "HDR", value: mode.hdr ? t.common.on : t.common.off },
                 ];

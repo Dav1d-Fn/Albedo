@@ -123,6 +123,12 @@ impl CompanionClient
         self.send(request).await.map(|_| ())
     }
 
+    /// Random test data for `NetworkSpeedTest` (`GET /api/speed-test`), unsent: the test sets its own time limit.
+    pub fn speed_test_request(&self) -> RequestBuilder
+    {
+        self.http_client.get(self.url(&["api", "speed-test"]))
+    }
+
     /// Asks the PC to put a mode into its virtual monitor's EDID (`POST /api/display-modes`).
     /// The PC user confirms with a root prompt; the answer is the request status, see `display_mode_request`.
     pub async fn add_display_mode(&self, width: u32, height: u32, refresh_rate: u32) -> Result<Value, String>

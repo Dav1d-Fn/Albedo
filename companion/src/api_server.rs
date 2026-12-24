@@ -21,6 +21,7 @@ use crate::library_scanner::LibraryScanner;
 use crate::process_quitter::ProcessQuitter;
 use crate::request_language::RequestLanguage;
 use crate::self_update::SelfUpdate;
+use crate::speed_test::SpeedTest;
 use crate::steam_grid_db_client::SteamGridDbClient;
 use crate::sunshine_app_builder::SunshineAppBuilder;
 use crate::sunshine_client::SunshineClient;
@@ -29,8 +30,8 @@ use crate::upload_qr_code::UploadQrCode;
 use crate::upload_token_store::UploadTokenStore;
 use crate::virtual_edid_writer::VirtualEdidWriter;
 
-/// The HTTP API from companion/API.md. Requests are handled one after another;
-/// the only client is the launcher.
+/// The HTTP API from companion/API.md. Requests are handled one after another (only speed tests run
+/// beside them); the only client is the launcher.
 pub struct ApiServer
 {
     config: CompanionConfig,
@@ -39,6 +40,7 @@ pub struct ApiServer
     art_version: u64,
     virtual_edid: VirtualEdidWriter,
     display_test: DisplayTestRunner,
+    speed_test: SpeedTest,
     /// None when the host program can't update itself (headless).
     self_update: Option<Arc<dyn SelfUpdate>>,
 }
@@ -55,7 +57,7 @@ impl ApiServer
 
     pub fn new(config: CompanionConfig, self_update: Option<Arc<dyn SelfUpdate>>) -> ApiServer
     {
-        ApiServer { config, upload_tokens: UploadTokenStore::new(), art_version: 0, virtual_edid: VirtualEdidWriter::new(), display_test: DisplayTestRunner::new(), self_update }
+        ApiServer { config, upload_tokens: UploadTokenStore::new(), art_version: 0, virtual_edid: VirtualEdidWriter::new(), display_test: DisplayTestRunner::new(), speed_test: SpeedTest::new(), self_update }
     }
 
     pub fn run(&mut self) -> Result<(), String>
@@ -65,14 +67,43 @@ impl ApiServer
             .map_err(|error| format!("Port {} nicht verfügbar: {}", self.config.port, error))?;
         eprintln!("Companion hört auf {}", listen_address);
 
-        for mut request in server.incoming_requests()
+        for request in server.incoming_requests()
         {
+            let Some(mut request) = self.hand_over_speed_test(request) else
+            {
+                continue;
+            };
             let (status_code, body, content_type) = self.answer(&mut request);
             let content_type_header = Header::from_bytes("Content-Type", content_type).expect("static header");
             let response = Response::from_data(body).with_status_code(status_code).with_header(content_type_header);
             let _ = request.respond(response);
         }
         Ok(())
+    }
+
+    /// Starts an allowed speed test in the background (None); every other request comes back for `answer`.
+    fn hand_over_speed_test(&self, request: Request) -> Option<Request>
+    {
+        let is_speed_test = *request.method() == Method::Get && Self::request_path(&request) == SpeedTest::PATH;
+        if !is_speed_test || !Self::is_client_allowed(&request)
+        {
+            return Some(request);
+        }
+        self.speed_test.start(request).err()
+    }
+
+    fn is_client_allowed(request: &Request) -> bool
+    {
+        request
+            .remote_addr()
+            .map(|address| ClientAddressFilter::is_allowed(address.ip()))
+            .unwrap_or(false)
+    }
+
+    /// The URL without its query.
+    fn request_path(request: &Request) -> String
+    {
+        request.url().split('?').next().unwrap_or_default().to_string()
     }
 
     fn answer(&mut self, request: &mut Request) -> ApiAnswer
@@ -84,20 +115,18 @@ impl ApiServer
             .map(|header| header.value.as_str().to_string());
         RequestLanguage::set_from_header(accept_language.as_deref());
 
-        let client_allowed = request
-            .remote_addr()
-            .map(|address| ClientAddressFilter::is_allowed(address.ip()))
-            .unwrap_or(false);
-        if !client_allowed
+        if !Self::is_client_allowed(request)
         {
             return Self::error(403, &RequestLanguage::pick("Nur aus dem Heimnetz oder über Tailscale erreichbar", "Only reachable from the home network or via Tailscale"));
         }
 
-        let path = request.url().split('?').next().unwrap_or_default().to_string();
+        let path = Self::request_path(request);
         let method = request.method().clone();
         let result = match (method, path.as_str())
         {
             (Method::Get, "/api/health") => Ok(self.health()),
+            // Only reaches this point when too many tests are running, see `hand_over_speed_test`.
+            (Method::Get, SpeedTest::PATH) => Err((429, RequestLanguage::pick("Es laufen schon zu viele Netztests", "Too many speed tests are running already"))),
             (Method::Get, "/api/library") => Ok(self.library()),
             (Method::Get, "/api/update") => Ok(self.update_status(200)),
             (Method::Post, "/api/update") => self.install_update(),
