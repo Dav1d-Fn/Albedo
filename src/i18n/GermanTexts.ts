@@ -425,6 +425,7 @@ export const germanTexts =
     enterLogin: "Login eintragen",
     remove: "Entfernen",
     addEntry: "Hinzufügen",
+    inListGroup: "In der Liste",
   },
 
   sunshineLogin:

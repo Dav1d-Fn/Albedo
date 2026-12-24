@@ -2,7 +2,7 @@ import { UiText } from "../i18n/UiText";
 import type LauncherApp from "../LauncherApp";
 import { ModeText } from "../model/ModeText";
 import { DeviceId } from "../model/Types";
-import { CheckIcon, ImageIcon, PlayIcon, SwapIcon } from "./Icons";
+import { CheckIcon, ImageIcon, TrashIcon, PlayIcon, SwapIcon } from "./Icons";
 import { GameBackdrop } from "./GameBackdrop";
 import { ModeStrip } from "./ModeStrip";
 
@@ -91,6 +91,9 @@ export function DetailScreen(props: { app: LauncherApp })
             </button>
             <button className={"btn iconbtn" + (state.detailIndex === 3 ? " f" : "")} onClick={() => app.detailAction(3)} aria-label={t.detail.setImage}>
               <ImageIcon />
+            </button>
+            <button className={"btn iconbtn" + (state.detailIndex === 4 ? " f" : "")} onClick={() => app.detailAction(4)} aria-label={t.library.remove}>
+              <TrashIcon />
             </button>
           </div>
 
