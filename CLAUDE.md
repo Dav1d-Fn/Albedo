@@ -52,7 +52,7 @@ Design source: Claude design canvas https://claude.ai/artifact/UpFs3Nat5Q983TyyA
 - `src/` – frontend
   - `LauncherApp.tsx` – root class component, owns all state and the button logic
   - `model/` – settings types, defaults, text formatting, placeholder cover art
-  - `model/AutomaticBitrate.ts` – bitrate for "Automatisch" (`StreamMode.automaticBitrate`, left of 5 Mbit/s): half the measured speed, capped per resolution/FPS/HDR/codec; `bitrateMbps` stays as fallback
+  - `model/AutomaticBitrate.ts` – bitrate for "Automatisch" (`StreamMode.automaticBitrate`, left of 5 Mbit/s): 75 % of the measured speed in whole Mbit/s, capped per resolution/FPS/HDR/codec; `bitrateMbps` stays as fallback
   - `i18n/` – `UiText` (language in use, settings `language`, "" = system) and the text tables `GermanTexts`/`EnglishTexts`
   - `services/Backend.ts` – every `invoke`/`listen` call
   - `input/InputRouter.ts` – keyboard + `pad-button` events → launcher buttons

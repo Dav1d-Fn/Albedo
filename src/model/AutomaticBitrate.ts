@@ -4,8 +4,11 @@ import { StreamMode } from "./Types";
 /** Picks the bitrate for a profile on "Automatisch" from the measured network speed. */
 export class AutomaticBitrate
 {
-  /** Share of the measured speed a stream may use; the rest is for fluctuations and other devices. */
-  public static readonly networkShare = 0.5;
+  /**
+   * Share of the measured speed a stream may use; the rest is for fluctuations and other devices.
+   * Sunshine takes its error correction out of the bitrate, so nothing comes on top of it.
+   */
+  public static readonly networkShare = 0.75;
 
   /** Same limits and steps as the bitrate row in the editor. */
   public static readonly minimumMbps = 5;
@@ -30,8 +33,8 @@ export class AutomaticBitrate
   {
     const allowedByNetwork = networkMbps * AutomaticBitrate.networkShare;
     const bitrateMbps = Math.min(allowedByNetwork, AutomaticBitrate.upperLimit(mode));
-    // Rounded down, so the reserve is never used up by rounding.
-    return AutomaticBitrate.clamp(Math.floor(bitrateMbps / AutomaticBitrate.stepMbps) * AutomaticBitrate.stepMbps);
+    // Whole Mbit/s instead of the editor's steps: on a slow network a step of 5 would waste a lot.
+    return AutomaticBitrate.clamp(Math.floor(bitrateMbps));
   }
 
   /** More than this no longer looks better at the profile's resolution, FPS, HDR and codec. */
