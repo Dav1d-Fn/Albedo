@@ -756,10 +756,16 @@ export default class LauncherApp extends React.Component<object, LauncherState>
     return mode.automaticBitrate ? problemText + t.networkFallback(ModeText.bitrate(mode.bitrateMbps)) : problemText;
   }
 
-  /** Timer: while the panel says the PC is unreachable, a PC that starts by itself loads the list on its own. */
+  /** Timer: while the panel says the PC is unreachable, a PC that starts by itself loads the list on its own; same for a missing companion. */
   private async recheckUnreachableHost(): Promise<void>
   {
     const panelKind = this.statusPanelKind();
+    // One missed answer (slow network, restart after an update) must not leave the "not running" banner up.
+    if (this.state.screen === "home" && this.state.hostState === "online" && this.state.companionOnline === false)
+    {
+      this.checkCompanion(this.connectedHost());
+      return;
+    }
     if (this.hostRecheckRunning || this.state.screen !== "home" || (panelKind !== "wake" && panelKind !== "noMac"))
     {
       return;

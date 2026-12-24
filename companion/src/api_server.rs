@@ -1,5 +1,6 @@
 use std::io::Read;
 use std::sync::Arc;
+use std::thread;
 
 use percent_encoding::percent_decode_str;
 use serde_json::{json, Value};
@@ -76,7 +77,12 @@ impl ApiServer
             let (status_code, body, content_type) = self.answer(&mut request);
             let content_type_header = Header::from_bytes("Content-Type", content_type).expect("static header");
             let response = Response::from_data(body).with_status_code(status_code).with_header(content_type_header);
-            let _ = request.respond(response);
+            // Sent on its own thread: a picture on its way over a slow network must not hold up the next
+            // request, or the Deck's short check takes the companion for switched off.
+            thread::spawn(move ||
+            {
+                let _ = request.respond(response);
+            });
         }
         Ok(())
     }
