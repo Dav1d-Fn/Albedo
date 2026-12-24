@@ -23,8 +23,21 @@ export class Companion
   /**
    * Pictures load straight from the companion (img tags need no CORS); in a plain browser
    * (npm run dev) through Vite's proxy, so ALBEDO_COMPANION_PORT applies to them too.
+   * `loadPort` sets the port from config.json before the first render.
    */
-  private static readonly BASE_URL = "__TAURI_INTERNALS__" in window ? "http://127.0.0.1:47995" : "/companion";
+  private static baseUrl = "__TAURI_INTERNALS__" in window ? "http://127.0.0.1:47995" : "/companion";
+
+  /** Port of the companion API (config.json, 47995 unless changed there). */
+  public static port = 47995;
+
+  public static async loadPort(): Promise<void>
+  {
+    if ("__TAURI_INTERNALS__" in window)
+    {
+      Companion.port = await invoke<number>("companion_port");
+      Companion.baseUrl = `http://127.0.0.1:${Companion.port}`;
+    }
+  }
 
   public static async setLanguage(language: string): Promise<void>
   {
@@ -242,7 +255,7 @@ export class Companion
   /** `version` changes the URL after a picture change, so the webview loads it again. */
   public static pictureUrl(kind: ArtKind, entryId: string, version: number): string
   {
-    return `${Companion.BASE_URL}/api/${kind}/${encodeURIComponent(entryId)}?v=${version}`;
+    return `${Companion.baseUrl}/api/${kind}/${encodeURIComponent(entryId)}?v=${version}`;
   }
 
   private static async request<T>(method: string, path: string, body?: unknown): Promise<T>
