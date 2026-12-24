@@ -3,6 +3,14 @@ export const germanTexts =
 {
   appSubtitle: "Companion",
 
+  windowButtons:
+  {
+    minimize: "Minimieren",
+    maximize: "Maximieren",
+    restore: "Verkleinern",
+    close: "Schließen (läuft im Tray weiter)",
+  },
+
   nav:
   {
     library: "Bibliothek",

@@ -14,6 +14,7 @@ import {
   PairedClient,
   PendingPairing,
 } from "./model/CompanionTypes";
+import { AppWindow } from "./services/AppWindow";
 import { Companion } from "./services/Companion";
 import { ArtDialog } from "./views/ArtDialog";
 import { DevicesScreen } from "./views/DevicesScreen";
@@ -21,6 +22,7 @@ import { DisplayScreen } from "./views/DisplayScreen";
 import { LibraryScreen } from "./views/LibraryScreen";
 import { Sidebar } from "./views/Sidebar";
 import { StatusScreen } from "./views/StatusScreen";
+import { TitleBar } from "./views/TitleBar";
 import { Toast } from "./views/Toast";
 
 export type Screen = "library" | "devices" | "display" | "status";
@@ -103,6 +105,8 @@ export interface PcAppState
   toast: { text: string; error: boolean } | null;
   /** Result of the last SteamGridDB key check: "" = not checked, "checking", "ok", or the error. */
   steamGridDbKeyCheck: string;
+  /** The window fills the screen: the title bar shows the restore glyph, the frame line goes away. */
+  windowMaximized: boolean;
 }
 
 interface PcAppProps
@@ -165,6 +169,7 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
       loginPassword: "",
       toast: null,
       steamGridDbKeyCheck: "",
+      windowMaximized: false,
     };
     UiText.use(this.state.language);
   }
@@ -174,6 +179,7 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
     void Companion.setLanguage(UiText.language).then(() => this.reloadAll());
     // The Deck can switch the update channel too: show its value when the window comes back.
     window.addEventListener("focus", this.reloadUpdateOnFocus);
+    void AppWindow.watchMaximized((maximized) => this.setState({ windowMaximized: maximized }));
   }
 
   private readonly reloadUpdateOnFocus = (): void =>
@@ -195,16 +201,36 @@ export default class PcApp extends Component<PcAppProps, PcAppState>
   {
     UiText.use(this.state.language);
     return (
-      <div className="win" onClick={() => this.closeGroupMenu()}>
-        <Sidebar app={this} state={this.state} />
-        {this.state.screen === "library" && <LibraryScreen app={this} state={this.state} />}
-        {this.state.screen === "devices" && <DevicesScreen app={this} state={this.state} />}
-        {this.state.screen === "display" && <DisplayScreen app={this} state={this.state} />}
-        {this.state.screen === "status" && <StatusScreen app={this} state={this.state} />}
-        {this.state.artDialog && <ArtDialog app={this} state={this.state} dialog={this.state.artDialog} />}
-        {this.state.toast && <Toast text={this.state.toast.text} error={this.state.toast.error} />}
+      <div className={"frame" + (this.state.windowMaximized ? " maximized" : "")}>
+        <TitleBar app={this} state={this.state} />
+        <div className="win" onClick={() => this.closeGroupMenu()}>
+          <Sidebar app={this} state={this.state} />
+          {this.state.screen === "library" && <LibraryScreen app={this} state={this.state} />}
+          {this.state.screen === "devices" && <DevicesScreen app={this} state={this.state} />}
+          {this.state.screen === "display" && <DisplayScreen app={this} state={this.state} />}
+          {this.state.screen === "status" && <StatusScreen app={this} state={this.state} />}
+          {this.state.artDialog && <ArtDialog app={this} state={this.state} dialog={this.state.artDialog} />}
+          {this.state.toast && <Toast text={this.state.toast.text} error={this.state.toast.error} />}
+        </div>
       </div>
     );
+  }
+
+  // ------------------------------------------------------------ window
+
+  public async minimizeWindow(): Promise<void>
+  {
+    await AppWindow.minimize();
+  }
+
+  public async toggleMaximizeWindow(): Promise<void>
+  {
+    await AppWindow.toggleMaximize();
+  }
+
+  public async closeWindow(): Promise<void>
+  {
+    await AppWindow.close();
   }
 
   // ------------------------------------------------------------ loading

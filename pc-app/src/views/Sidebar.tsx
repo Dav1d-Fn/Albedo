@@ -2,7 +2,6 @@ import { UiText } from "../i18n/UiText";
 import PcApp, { PcAppState, Screen } from "../PcApp";
 import { Icon } from "./Icon";
 import { UpdateStatus } from "../model/CompanionTypes";
-import appIcon from "../../src-tauri/icons/128x128.png";
 
 function updateText(update: UpdateStatus): string
 {
@@ -23,7 +22,7 @@ function updateText(update: UpdateStatus): string
   return texts.update.states[update.state];
 }
 
-/** Left column: name, the four screens, and the short status of companion, Sunshine and monitor. */
+/** Left column: the four screens and the short status of companion, Sunshine and monitor. */
 export function Sidebar({ app, state }: { app: PcApp; state: PcAppState })
 {
   const texts = UiText.current;
@@ -37,10 +36,6 @@ export function Sidebar({ app, state }: { app: PcApp; state: PcAppState })
   const sunshineOk = state.library !== null && state.library.sunshineProblem === null;
   return (
     <nav className="side" aria-label={texts.nav.library}>
-      <div className="brand">
-        <img src={appIcon} alt="" />
-        <div><div className="bname">Albedo</div><div className="bsub">{texts.appSubtitle}</div></div>
-      </div>
       {navItems.map((item) => (
         <button key={item.screen} type="button" className={"nav" + (state.screen === item.screen ? " on" : "")}
           onClick={() => app.showScreen(item.screen)}>
