@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "albedo-companion"
-version = "0.3.0-beta.1"
+version = "0.3.0-beta.2"
 dependencies = [
  "albedo-companion-core",
  "libc",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "albedo-companion-core"
-version = "0.3.0-beta.1"
+version = "0.3.0-beta.2"
 dependencies = [
  "libc",
  "percent-encoding",
